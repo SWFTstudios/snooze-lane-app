@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users can read and write their own user document
+    match /Users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Users can read and write their own subscription
+      match /Subscription/{document=**} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Users can read and write their own quick destinations
+      match /quickDestinations/{document=**} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      // Users can read and write their own trip history
+      match /Trips/{document=**} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+    
+    // Premium Access Codes - Admin only collection
+    match /PremiumAccessCodes/{codeId} {
+      // Allow admins to create access codes
+      allow create: if request.auth != null && 
+        request.auth.uid in ['dqfgsDelCcdJFOkPqYKLC34Meca2']; // Your admin UID
+      
+      // Allow admins to read all access codes
+      allow read: if request.auth != null && 
+        request.auth.uid in ['dqfgsDelCcdJFOkPqYKLC34Meca2']; // Your admin UID
+      
+      // Allow users to validate access codes (read only)
+      allow read: if request.auth != null;
+      // Allow authenticated users to mark a code as used when redeeming (only if unused)
+      allow update: if request.auth != null && resource.data.isUsed == false;
+    }
+    
+    // Allow read access to public collections (if any)
+    match /{document=**} {
+      allow read: if request.auth != null;
+    }
+  }
+}
