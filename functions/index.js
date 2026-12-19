@@ -2,7 +2,7 @@ const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const twilio = require("twilio");
 const { randomUUID } = require("node:crypto");
-const { createService, freePlan } = require("./wakeUpCall");
+const { createService } = require("./wakeUpCall");
 const { HttpsError } = functions.https;
 admin.initializeApp();
 const db = admin.firestore();
@@ -71,6 +71,19 @@ exports.wakeUpStatus = voice.https.onRequest(async (req, res) => {
 exports.purchaseAccount = functions.https.onCall(async (_, context) => {
   const ref = db.doc("Users/" + uid(context) + "/private/store");
   return db.runTransaction(async (tx) => {
+    const plan = (
+      await tx.get(db.doc("Users/" + uid(context) + "/Subscription/current"))
+    ).data();
+    if (
+      plan &&
+      plan.subscriptionType !== "free" &&
+      plan.verifiedBy !== "apple" &&
+      plan.expiryDate?.toMillis() > Date.now()
+    )
+      throw new HttpsError(
+        "failed-precondition",
+        "You already have an active plan.",
+      );
     const current = (await tx.get(ref)).data();
     if (current) return current;
     const record = { token: randomUUID() };

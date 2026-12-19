@@ -365,7 +365,7 @@ class LoginViewModel: ObservableObject {
     }
 
     func getDetectedCountryCode() -> String {
-        let regionCode = Locale.current.regionCode ?? ""
+        let regionCode = Locale.current.region?.identifier ?? ""
         return countries[regionCode] ?? "1"  // Default to US (+1)
     }
 

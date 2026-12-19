@@ -7,6 +7,7 @@ final class SubscriptionManager: ObservableObject {
   @Published private(set) var tripLimitInfo: TripLimitInfo?
   @Published var errorMessage: String?
   @Published var isLoading = false
+  private var refresh: Timer?
   private var listener: ListenerRegistration?
   private var authListener: AuthStateDidChangeListenerHandle?
 
@@ -17,11 +18,13 @@ final class SubscriptionManager: ObservableObject {
   }
 
   deinit {
+    refresh?.invalidate()
     listener?.remove()
     if let authListener { Auth.auth().removeStateDidChangeListener(authListener) }
   }
 
   func loadSubscription() {
+    refresh?.invalidate()
     listener?.remove()
     guard let uid = Auth.auth().currentUser?.uid else {
       currentSubscription = nil
@@ -58,6 +61,17 @@ final class SubscriptionManager: ObservableObject {
         self.currentSubscription = sub
         self.errorMessage = nil
         self.updateTripLimitInfo()
+        self.refresh?.invalidate()
+        let dates = [sub.expiryDate, self.tripLimitInfo?.nextResetDate].compactMap { $0 }.filter {
+          $0 > Date()
+        }
+        if let next = dates.min() {
+          self.refresh = Timer.scheduledTimer(
+            withTimeInterval: max(1, next.timeIntervalSinceNow + 1), repeats: false
+          ) { [weak self] _ in
+            self?.loadSubscription()
+          }
+        }
       } catch {
         self.currentSubscription = nil
         self.tripLimitInfo = nil
@@ -120,7 +134,7 @@ final class SubscriptionManager: ObservableObject {
       )
 
     case .commuterMonthly, .commuterAnnual:
-      let monthlyLimit = subscription.subscriptionType == .commuterMonthly ? 30 : 30
+      let monthlyLimit = 30
       let remainingTrips = max(0, monthlyLimit - subscription.monthlyUsage)
       let isOverLimit = subscription.monthlyUsage >= monthlyLimit
 

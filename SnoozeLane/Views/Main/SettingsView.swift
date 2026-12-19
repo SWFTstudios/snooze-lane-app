@@ -666,10 +666,10 @@ struct SettingsView: View {
                             HStack {
                                 Image(systemName: "creditcard")
                                     .font(.title2)
-                                    .foregroundColor(.white.opacity(0.3))
+                                    .foregroundColor(.white)
                                 Text("Subscription Settings")
                                     .fontWeight(.medium)
-                                    .foregroundColor(.white.opacity(0.3))
+                                    .foregroundColor(.white)
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .font(.caption)
@@ -1066,20 +1066,24 @@ struct SubscriptionStatusSection: View {
                         onUpgrade: { showingUpgrade = true }
                     )
                 } else {
-                    // Loading state
-                    VStack(spacing: 8) {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                        Text("Loading subscription...")
-                            .font(.caption)
-                            .foregroundColor(.white.opacity(0.7))
+                    if let error = subscriptionManager.errorMessage {
+                        Text(error).font(.subheadline)
+                        Button("Restore purchases") { showingUpgrade = true }
+                    } else {
+                        VStack(spacing: 8) {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                            Text("Loading subscription...")
+                                .font(.caption)
+                                .foregroundColor(.white.opacity(0.7))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color.white.opacity(0.05))
+                        )
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.white.opacity(0.05))
-                    )
                 }
             }
             .padding(.horizontal)
@@ -1172,7 +1176,7 @@ struct SubscriptionStatusCard: View {
                 HStack {
                     Image(systemName: "infinity")
                         .foregroundColor(.yellow)
-                    Text("Unlimited trips")
+                    Text(tripLimitInfo?.message ?? "Checking trips…")
                         .font(.subheadline)
                         .foregroundColor(.white)
                     Spacer()

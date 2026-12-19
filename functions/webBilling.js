@@ -23,7 +23,17 @@ exports.createCheckoutSession = functions
   .runWith({ secrets: ["STRIPE_SECRET_KEY"] })
   .https.onCall(async (data, context) => {
     const userId = user(context);
-    tier(data.priceId);
+    tier(data?.priceId);
+    const plan = (await subscription(userId).get()).data();
+    if (
+      plan &&
+      plan.subscriptionType !== "free" &&
+      plan.expiryDate?.toMillis() > Date.now()
+    )
+      throw new HttpsError(
+        "failed-precondition",
+        "You already have an active plan.",
+      );
     const session = await stripe().checkout.sessions.create({
       line_items: [{ price: data.priceId, quantity: 1 }],
       mode: "subscription",

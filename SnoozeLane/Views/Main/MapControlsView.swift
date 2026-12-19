@@ -72,7 +72,7 @@ struct MapControlsView: View {
 
   private var mapTypeIcon: String {
     switch mapType {
-    case .standard:
+    case .standard, .mutedStandard:
       return "map"
     case .satellite:
       return "globe.americas.fill"
@@ -89,7 +89,7 @@ struct MapControlsView: View {
 
   private var mapTypeName: String {
     switch mapType {
-    case .standard:
+    case .standard, .mutedStandard:
       return "Standard"
     case .satellite:
       return "Satellite"
@@ -108,7 +108,7 @@ struct MapControlsView: View {
     // Update map type immediately
     let previousType = mapTypeName
     switch mapType {
-    case .standard:
+    case .standard, .mutedStandard:
       mapType = .satellite
     case .satellite:
       mapType = .hybrid

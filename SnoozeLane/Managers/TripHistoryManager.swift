@@ -41,11 +41,14 @@ class TripHistoryManager: ObservableObject {
     // MARK: - Authentication Listener
 
     private func setupAuthListener() {
-        Auth.auth().addStateDidChangeListener { [weak self] _, user in
+        _ = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             guard let self else { return }
             self.trips = []
             self.cloudTrips = []
             self.allCloudTrips = []
+            self.isLoadingMore = false
+            self.isSyncingWithCloud = false
+            self.lastFetchedDocument = nil
             self.resetPagination()
             self.account = user?.uid
             if user != nil {
@@ -67,7 +70,7 @@ class TripHistoryManager: ObservableObject {
         if Auth.auth().currentUser != nil {
             Task {
                 guard Auth.auth().currentUser?.uid == uid else { return }
-                await uploadTripToCloud(trip)
+                await uploadTripToCloud(trip, owner: uid)
             }
         }
 
@@ -76,8 +79,8 @@ class TripHistoryManager: ObservableObject {
 
     // MARK: - Cloud Storage Integration
 
-    private func uploadTripToCloud(_ trip: Trip) async {
-        let success = await storageManager.uploadTripLog(trip)
+    private func uploadTripToCloud(_ trip: Trip, owner: String) async {
+        let success = await storageManager.uploadTripLog(trip, owner: owner)
         if success {
             print("☁️ Trip uploaded to cloud storage successfully")
         } else {
@@ -126,7 +129,6 @@ class TripHistoryManager: ObservableObject {
             uniqueTrips.sort { $0.trip.startTime > $1.trip.startTime }
 
             // Upload any local trips that aren't in the cloud
-            let localTripIds = Set(trips.map { $0.id.uuidString })
             let cloudTripIds = Set(uniqueTrips.map { $0.trip.id.uuidString })
             let missingTrips = trips.filter { !cloudTripIds.contains($0.id.uuidString) }
 
@@ -141,7 +143,7 @@ class TripHistoryManager: ObservableObject {
             }
 
             // Cache all trips and load first page
-            await MainActor.run {
+            await MainActor.run { [uniqueTrips] in
                 guard account == Auth.auth().currentUser?.uid else { return }
                 self.allCloudTrips = uniqueTrips
                 self.currentPage = 0
@@ -255,6 +257,7 @@ class TripHistoryManager: ObservableObject {
     }
 
     private func loadMoreTripsFromFirestore() async {
+        guard let uid = Auth.auth().currentUser?.uid else { return }
         guard !isLoadingMore && hasMoreTrips else { return }
         await MainActor.run { isLoadingMore = true }
         do {
@@ -272,6 +275,7 @@ class TripHistoryManager: ObservableObject {
                 startAfter: lastFetchedDocument
             )
             await MainActor.run {
+                guard uid == Auth.auth().currentUser?.uid else { return }
                 self.cloudTrips.append(contentsOf: result.trips)
                 self.hasMoreTrips = result.lastDocument != nil
                 self.lastFetchedDocument = result.lastDocument
@@ -303,6 +307,7 @@ class TripHistoryManager: ObservableObject {
 
     /// Load all historical trips (slower - for exports or full history view)
     func loadAllHistoricalTrips() async {
+        guard let uid = Auth.auth().currentUser?.uid else { return }
         await MainActor.run {
             isSyncingWithCloud = true
             syncErrorMessage = nil
@@ -332,7 +337,8 @@ class TripHistoryManager: ObservableObject {
         // Sort by most recent first
         uniqueTrips.sort { $0.trip.startTime > $1.trip.startTime }
 
-        await MainActor.run {
+        await MainActor.run { [uniqueTrips] in
+            guard uid == Auth.auth().currentUser?.uid else { return }
             self.allCloudTrips = uniqueTrips
             self.currentPage = 0
             self.cloudTrips = Array(uniqueTrips.prefix(pageSize))
@@ -354,8 +360,9 @@ class TripHistoryManager: ObservableObject {
 
         do {
             let recent = await storageManager.downloadRecentTripLogs(limit: 100)
-            let trips = recent.map { $0.trip }
-            let saved = try await TripLogRepository.shared.saveTrips(trips)
+            guard uid == Auth.auth().currentUser?.uid else { return }
+            let trips = recent.filter { $0.userId == uid }.map { $0.trip }
+            let saved = try await TripLogRepository.shared.saveTrips(trips, userId: uid)
             print("✅ Migrated \(saved) recent trips to Firestore")
             UserDefaults.standard.set(true, forKey: key)
         } catch {

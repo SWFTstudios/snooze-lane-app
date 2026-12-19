@@ -59,6 +59,8 @@ struct Login: View {
                     .background(Color.laneAccent.opacity(0.1))
                     .cornerRadius(8)
                   }
+                  .accessibilityIdentifier("countryPicker")
+                  .accessibilityLabel("Choose country or region")
                   .overlay(
                     RoundedRectangle(cornerRadius: 8)
                       .stroke(Color.laneAccent.opacity(0.3), lineWidth: 1)
@@ -72,15 +74,6 @@ struct Login: View {
               }
 
               Spacer(minLength: 0)
-
-              NavigationLink(
-                destination: Verification(loginViewModel: loginViewModel),
-                isActive: $loginViewModel.gotoVerify
-              ) {
-
-                Text("")
-                  .hidden()
-              }
 
               Button(action: loginViewModel.sendCode) {
                 Image(systemName: "arrow.right").font(.headline)
@@ -160,6 +153,9 @@ struct Login: View {
           AlertView(msg: loginViewModel.errorMsg, show: $loginViewModel.error)
         }
       }
+    }
+    .navigationDestination(isPresented: $loginViewModel.gotoVerify) {
+      Verification(loginViewModel: loginViewModel)
     }
     .sheet(isPresented: $showingCountryPicker) {
       NavigationStack {

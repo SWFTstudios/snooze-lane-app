@@ -24,7 +24,7 @@ struct Home: View {
   @EnvironmentObject var windowSharedModel: WindowSharedModel
   @EnvironmentObject var subscriptionManager: SubscriptionManager
 
-  @StateObject private var quickDestinationsManager = QuickDestinationsManager.shared  // TODO: Fix compilation order
+  @StateObject private var quickDestinationsManager = QuickDestinationsManager.shared
 
   var body: some View {
     ZStack {

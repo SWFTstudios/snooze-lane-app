@@ -29,9 +29,9 @@ struct TripLimitView: View {
               .foregroundColor(.secondary)
               .multilineTextAlignment(.center)
 
-            if let resetDate = tripInfo.nextResetDate {
+            if tripInfo.nextResetDate != nil {
               VStack(spacing: 8) {
-                Text("Next free trip at midnight")
+                Text("Your next reset")
                   .font(.caption)
                   .foregroundColor(.secondary)
 
@@ -39,20 +39,6 @@ struct TripLimitView: View {
                   .font(.headline)
                   .fontWeight(.semibold)
                   .foregroundColor(.blue)
-              }
-              .padding()
-              .background(Color(.systemGray6))
-              .cornerRadius(12)
-            } else {
-              VStack(spacing: 8) {
-                Text("You've used today's free trip")
-                  .font(.caption)
-                  .foregroundColor(.secondary)
-
-                Text("Next free trip at midnight")
-                  .font(.headline)
-                  .fontWeight(.semibold)
-                  .foregroundColor(.orange)
               }
               .padding()
               .background(Color(.systemGray6))
@@ -111,14 +97,14 @@ struct TripLimitView: View {
           HStack {
             Image(systemName: "bolt.fill")
               .foregroundColor(.yellow)
-            Text("No waiting")
+            Text("No daily trip limit")
               .font(.subheadline)
           }
 
           HStack {
             Image(systemName: "star.fill")
               .foregroundColor(.yellow)
-            Text("Premium features")
+            Text("No banner ads")
               .font(.subheadline)
           }
         }
@@ -165,7 +151,7 @@ struct TripLimitView: View {
     if timeUntilReset <= 0 {
       timeUntilReset = 0
       timer?.invalidate()
-      loadSubscriptionData()  // Refresh subscription data
+      onDismiss()
     }
   }
 

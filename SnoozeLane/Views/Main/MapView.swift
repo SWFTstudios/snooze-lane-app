@@ -307,7 +307,7 @@ struct AlarmSettingsCard: View {
           }
         }.font(.subheadline.bold())
       }
-      Text("Keep Snoozelane running. Calls require a connection and may retry once. Silent mode or Focus can mute alerts.")
+      Text("Starting requests a wake-up call to your verified number, with one possible retry. Keep Snoozelane running and online. Silent mode or Focus can mute alerts.")
         .font(.footnote).foregroundStyle(.secondary)
       if let error = subscription.errorMessage {
         Button(error + " Retry") { subscription.loadSubscription() }

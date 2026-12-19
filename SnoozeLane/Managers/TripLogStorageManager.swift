@@ -38,8 +38,8 @@ class TripLogStorageManager: ObservableObject {
     // MARK: - Trip Log Upload
 
     /// Upload a single trip log to Firebase Storage
-    func uploadTripLog(_ trip: Trip) async -> Bool {
-        guard let user = Auth.auth().currentUser else {
+    func uploadTripLog(_ trip: Trip, owner: String) async -> Bool {
+        guard let user = Auth.auth().currentUser, user.uid == owner else {
             await MainActor.run {
                 self.errorMessage = "User not authenticated"
             }
@@ -69,8 +69,8 @@ class TripLogStorageManager: ObservableObject {
             let storageRef = storage.reference()
             let tripLogsRef = storageRef.child("trip-logs")
             let userRef = tripLogsRef.child(user.uid)
-            let yearRef = userRef.child(String(Calendar.current.component(.year, from: Date())))
-            let monthRef = yearRef.child(String(Calendar.current.component(.month, from: Date())))
+            let yearRef = userRef.child(String(Calendar.current.component(.year, from: trip.startTime)))
+            let monthRef = yearRef.child(String(Calendar.current.component(.month, from: trip.startTime)))
             let fileName = "\(trip.id.uuidString).json"
             let fileRef = monthRef.child(fileName)
 
@@ -87,32 +87,7 @@ class TripLogStorageManager: ObservableObject {
                 "transportationMode": trip.transportationMode,
             ]
 
-            // Upload file
-            let uploadTask = fileRef.putData(jsonData, metadata: metadata) {
-                [weak self] metadata, error in
-                Task { @MainActor in
-                    if let error = error {
-                        self?.errorMessage =
-                            "Failed to upload trip log: \(error.localizedDescription)"
-                        self?.isLoading = false
-                        print("❌ Error uploading trip log: \(error)")
-                    } else {
-                        print("✅ Trip log uploaded successfully: \(fileName)")
-                    }
-                }
-            }
-
-            // Monitor upload progress
-            uploadTask.observe(.progress) { [weak self] snapshot in
-                Task { @MainActor in
-                    guard let progress = snapshot.progress else { return }
-                    self?.uploadProgress =
-                        Double(progress.completedUnitCount) / Double(progress.totalUnitCount)
-                }
-            }
-
-            // Wait for completion
-            _ = try await uploadTask
+            _ = try await fileRef.putDataAsync(jsonData, metadata: metadata)
             await MainActor.run {
                 self.isLoading = false
                 self.uploadProgress = 1.0
@@ -146,7 +121,7 @@ class TripLogStorageManager: ObservableObject {
 
         for (index, trip) in trips.enumerated() {
             guard let owner, owner == Auth.auth().currentUser?.uid else { break }
-            let success = await uploadTripLog(trip)
+            let success = await uploadTripLog(trip, owner: owner)
             if success {
                 successCount += 1
             } else {

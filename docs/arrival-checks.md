@@ -1,17 +1,22 @@
-# Snoozelane release checks
+# Arrival alarm verification
 
-## Automated checks
+## Reproducible checks
 
-Run the SnoozeLaneTests target from the Xcode workspace and run `node --test functions/wakeUpCall.test.js`. The Swift tests exercise the location rules independently of MapKit. The Node tests use a fake phone service.
+See [.github/workflows/release-checks.yml](../.github/workflows/release-checks.yml) for the exact commands. Run pod install --deployment, then use SnoozeLane.xcworkspace with Xcode 26 for the device Release build, SnoozeLaneTests and fresh simulator login UI test. CI exports the simulator attachments.
 
-## Device checks before release
+In functions, run npm ci with Node 22. Start an isolated Firestore emulator using ../firestore.rules and project demo-snooze. Run FIRESTORE_EMULATOR_HOST=127.0.0.1:8899 npm test with its matching port. Omitting the emulator skips integration coverage. The tests use a fake call provider, test credentials and local signed webhook fixtures.
 
-Use an iPhone and a test account with a verified number you control. Starting inside a radius can initiate a real billable call and use a trip. Use a staging Firebase project with a test phone provider for repeated runs.
+## Physical iPhone and staging gates
 
-1. Install CocoaPods dependencies with `pod install`, open `SnoozeLane.xcworkspace`, and resolve Swift packages. Confirm the app target includes Arrival.wav and ArrivalAlarm.swift. Verify the Firebase project, signing, notification permissions and background location capability.
-2. Sign in, swipe through the three onboarding pages, and check the last button opens the map. Deny precise location and verify the alarm panel links to Settings and prevents starting. Disable notification sounds and verify the warning.
-3. Select a place using search, a saved stop, and a long press. Verify each pin and radius matches the panel. Set a 500 m radius and test a route from 1 km to 750 m to 500 m. Expect 250 m remaining at 750 m and a single arrival at the boundary. Check a second route starting inside the radius.
-4. Repeat with the phone locked and notifications and sounds enabled. Verify the chime, a single call request to the signed-in number, one trip in history and one usage increment. Check the screen after unlocking. With networking disabled after starting, verify local arrival still works and the call failure is displayed.
-5. Cancel before crossing. Verify no alert or charge to the trip allowance. Start a new trip immediately after dismissal and verify no stale arrival. Test large text, a small screen and landscape on the map, settings, history, sound library and subscription sheets.
+Use a staging account and designated test phone. A live provider can charge for each call. Use test ads. Run on iOS 17 and the latest supported iOS, including a small screen. Record results before marking each gate complete.
 
-Active trips require the app process to stay alive. Force quitting or restarting ends tracking. Sound depends on iOS notification volume, Silent mode and Focus. Region detection depends on device permissions and GPS coverage. A successful call request means the provider accepted it, not that the rider answered.
+- [ ] Fresh install, SMS verification, onboarding, logout and account switching. Confirm no previous rider’s stops, trip activity, counters or subscription are visible. Check all screens with large text, VoiceOver, dark appearance and landscape.
+- [ ] Deny and revoke precise location, sound and alert permissions. Verify Settings links and warnings. Restore permissions and test When In Use and Always separately. Check Health, Contacts and advertising consent denial.
+- [ ] Choose a stop by search, pin and saved place. Add, edit, reorder and remove a saved stop. Check the map radius. For a 500 m radius approach from 1 km to 750 m to 500 m. Expect 250 m remaining at 750 m, then a single arrival. Test starting inside, a poor GPS fix, tunnel, rapid crossing, GPS and region events together, and cancellation before entry.
+- [ ] Repeat with the phone locked, a meditation playing, silent mode, Focus, low power, Bluetooth and Background App Refresh disabled. Check the local sound, haptic and one notification, audio pause, one trip log and one usage increment on provider acceptance. Verify that ending tracking removes the monitored region and pending notification.
+- [ ] Verify foreground, background and OS relaunch after first unlock. Recovery is scoped to the rider and a saved trip up to 12 hours old. Test an expired snapshot, reboot, force quit and a powered-off phone. iOS may prevent callbacks. Never promise a wake-up after force quit, lost GPS, disabled permissions or loss of power. See [Apple background location guidance](https://developer.apple.com/documentation/corelocation/handling-location-updates-in-the-background).
+- [ ] Disable networking after starting. Verify the local notification independently and a clear unconfirmed call status when the app runs. Restore service before and after expiry. Confirm no delayed redial for stale trips. Online, test a second device, double tap, concurrent requests, callback replay and a second trip inside the 120-second per-account cooldown.
+- [ ] Verify the real Twilio voice prompt and callback status for human, voicemail, busy, no answer, failed and canceled calls. Expect at most one retry for machine detection, busy or no answer within 90 seconds. Verify Done suppresses pending retries when acknowledged. It cannot recall a call already handed to the phone network. Machine detection can misclassify answers. A completed call cannot prove the rider woke up.
+- [ ] Check free allowance at midnight in the stored time zone, daylight saving, travel, expired plan fallback and package limits. Verify no second debit on retry. Review ambiguous transport failures against signed provider callbacks and provider logs.
+
+See the [release gates](release-readiness.md) for deployment, App Store and billing checks.

@@ -278,3 +278,48 @@ integration("invalid time zone and future arrival make no call", async () => {
   );
   assert.equal(requests.length, 0);
 });
+
+integration(
+  "signed completion after timeout counts once without a blind redial",
+  async () => {
+    const { deps, service, context, data, status, ref } = fixture();
+    let count = 0;
+    deps.calls.create = async () => {
+      count++;
+      throw Error("timeout");
+    };
+    await assert.rejects(service.trigger(data, context), {
+      code: "unavailable",
+    });
+    await status("completed");
+    await status("completed");
+    assert.equal(count, 1);
+    assert.equal((await ref.get()).data().totalTripsCompleted, 1);
+  },
+);
+integration(
+  "a new phone number never receives the previous number's retry",
+  async () => {
+    const { service, context, data, status, requests } = fixture();
+    await service.trigger(data, context);
+    await status("busy", { To: "old-number" });
+    assert.equal(requests.length, 1);
+  },
+);
+test("January month-end allowance resets on the last day of February", () => {
+  const date = new Date("2027-01-31T12:00:00Z");
+  const allowanceDelta = allowance(
+    {
+      subscriptionType: "commuterAnnual",
+      verifiedBy: "migration",
+      expiryDate: new Date("2028-01-01"),
+    },
+    date,
+    "UTC",
+    false,
+  );
+  assert.equal(
+    allowanceDelta.monthlyTripsResetDate.toISOString(),
+    "2027-02-28T12:00:00.000Z",
+  );
+});

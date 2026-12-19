@@ -60,4 +60,30 @@ final class SnoozeLaneTests: XCTestCase {
         XCTAssertFalse(alarm.accepts(accuracy: 101, age: 1))
         XCTAssertFalse(alarm.accepts(accuracy: .nan, age: 0))
     }
+
+    func testMonthlyResetAndExpiry() {
+        func commuter(reset: Date, expiry: Date) -> Subscription {
+            Subscription(userId: "test", subscriptionType: .commuterMonthly,
+                startDate: .distantPast, expiryDate: expiry, freeTripsUsed: 0,
+                lastFreeTripDate: nil, totalTripsCompleted: 30, lightPackTripsRemaining: 0,
+                lightPackPurchaseDate: nil, monthlyTripsUsed: 30,
+                monthlyTripsResetDate: reset, overageCharges: 0)
+        }
+        XCTAssertFalse(commuter(reset: .distantFuture, expiry: .distantFuture).canMakeTrip)
+        XCTAssertTrue(commuter(reset: .distantPast, expiry: .distantFuture).canMakeTrip)
+        XCTAssertEqual(commuter(reset: .distantPast, expiry: .distantFuture).remainingTrips, 30)
+        XCTAssertFalse(commuter(reset: .distantPast, expiry: .distantPast).canMakeTrip)
+    }
+
+    func testFreePlanUsesStoredTimeZone() {
+        var plan = Subscription(userId: "test", subscriptionType: .free,
+            startDate: .distantPast, expiryDate: nil, freeTripsUsed: 1,
+            lastFreeTripDate: Date(), totalTripsCompleted: 1, lightPackTripsRemaining: 0,
+            lightPackPurchaseDate: nil, monthlyTripsUsed: 0, monthlyTripsResetDate: nil,
+            overageCharges: 0)
+        plan.timeZone = "America/New_York"
+        XCTAssertEqual(plan.allowanceCalendar.timeZone.identifier, plan.timeZone)
+        XCTAssertFalse(plan.canMakeTrip)
+        XCTAssertEqual(plan.remainingTrips, 0)
+    }
 }

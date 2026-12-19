@@ -24,6 +24,7 @@ class ReviewsManager: ObservableObject {
     // MARK: - Public Methods
     
     /// Submit a new review to Firebase
+    @MainActor
     func submitReview(reviewText: String, rating: Int) async -> Bool {
         print("🔥 ReviewsManager.submitReview() called")
         print("🔥 reviewText: '\(reviewText)'")
@@ -61,7 +62,7 @@ class ReviewsManager: ObservableObject {
             print("🔥 Review object created: \(review)")
             print("🔥 Attempting to add document to Firestore...")
             
-            try await db.collection("Reviews").addDocument(from: review)
+            try await db.collection("Reviews").document().setData(Firestore.Encoder().encode(review))
             
             print("✅ Document successfully added to Firestore!")
             

@@ -48,7 +48,12 @@ function allowance(sub, now, zone, admin) {
       reset && reset <= now.getTime() ? 0 : sub.monthlyTripsUsed || 0;
     if (used >= 30) fail("resource-exhausted", "Monthly allowance used.");
     const next = new Date(now);
-    next.setUTCMonth(next.getUTCMonth() + 1);
+    // Clamp month end (January 31 resets in February).
+    next.setUTCMonth(next.getUTCMonth() + 1, 1);
+    const last = new Date(
+      Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    next.setUTCDate(Math.min(now.getUTCDate(), last));
     return {
       ...delta,
       monthlyTripsUsed: used + 1,
@@ -91,7 +96,48 @@ function createService({
     return [context.auth.uid, data.tripID.toLowerCase()];
   }
 
-  async function send(uid, trip, attempt, phone, delta) {
+  // A signed status event can arrive before the REST response, or be the
+  // only proof of acceptance when the transport timed out. Settle once.
+  async function settle(tx, uid, ref, current) {
+    if (current.counted) return;
+    const sub = (await tx.get(plan(uid))).data();
+    const usage = current.usage || {};
+    const delta = { totalTripsCompleted: FieldValue.increment(1) };
+    if (usage.free) {
+      const last = millis(sub?.lastFreeTripDate);
+      if (last < millis(current.created))
+        Object.assign(delta, {
+          lastFreeTripDate: current.created,
+          freeTripsUsed: 1,
+          timeZone: usage.zone,
+        });
+    }
+    if (
+      usage.pack &&
+      sub?.subscriptionType === "lightPack" &&
+      sub.lightPackTripsRemaining > 0
+    )
+      delta.lightPackTripsRemaining = FieldValue.increment(-1);
+    if (
+      usage.reset &&
+      sub?.subscriptionType === usage.plan &&
+      millis(sub.monthlyTripsResetDate) <= millis(usage.reset)
+    ) {
+      delta.monthlyTripsResetDate = usage.reset;
+      delta.monthlyTripsUsed = Math.max(
+        usage.used,
+        millis(sub.monthlyTripsResetDate) === millis(usage.reset)
+          ? sub.monthlyTripsUsed || 0
+          : 0,
+      );
+    }
+    if (!sub) tx.set(plan(uid), freePlan(uid, clock()));
+    tx.set(plan(uid), delta, { merge: true });
+    tx.set(rider(uid), { CallCount: FieldValue.increment(1) }, { merge: true });
+    tx.update(ref, { counted: true });
+  }
+
+  async function send(uid, trip, attempt, phone) {
     const ref = job(uid, trip);
     const url =
       callbackURL +
@@ -114,22 +160,21 @@ function createService({
       // A transport timeout may have occurred AFTER acceptance. Never blindly redial.
       const state =
         error.status >= 400 && error.status < 500 ? "rejected" : "unknown";
-      await ref.update({ state });
+      await db.runTransaction(async (tx) => {
+        const current = (await tx.get(ref)).data();
+        if (
+          current?.attempt === attempt &&
+          current.state === "sending" &&
+          !current.sid
+        )
+          tx.update(ref, { state });
+      });
       fail("unavailable", "Call could not be confirmed.");
     }
     await db.runTransaction(async (tx) => {
       const current = (await tx.get(ref)).data();
       if (!current || current.attempt !== attempt) return;
-      if (delta && !current.counted) {
-        const sub = (await tx.get(plan(uid))).data();
-        if (!sub) tx.set(plan(uid), freePlan(uid, clock()));
-        tx.set(plan(uid), delta, { merge: true });
-        tx.set(
-          rider(uid),
-          { CallCount: FieldValue.increment(1) },
-          { merge: true },
-        );
-      }
+      await settle(tx, uid, ref, current);
       tx.update(ref, {
         sid: call.sid,
         counted: true,
@@ -160,23 +205,37 @@ function createService({
         fail("resource-exhausted", "Please wait before another call.");
       const sub = (await tx.get(plan(uid))).data() || {};
       const zone = sub.timeZone || data.timeZone || "UTC";
+      if (typeof zone !== "string" || zone.length > 100)
+        fail("invalid-argument", "Invalid time zone.");
       try {
         day(now, zone);
       } catch {
         fail("invalid-argument", "Invalid time zone.");
       }
       const delta = allowance(sub, now, zone, context.auth.token?.admin);
+      const usage = {
+        free: !!delta.lastFreeTripDate,
+        zone,
+        pack: !!delta.lightPackTripsRemaining,
+      };
+      if (delta.monthlyTripsResetDate)
+        Object.assign(usage, {
+          plan: sub.subscriptionType,
+          reset: delta.monthlyTripsResetDate,
+          used: delta.monthlyTripsUsed,
+        });
       tx.set(ref, {
+        usage,
         state: "sending",
         attempt: 1,
         created: now,
         expiresAt: new Date(+now + 86400000),
       });
       tx.set(gate(uid), { until: new Date(+now + 120000), trip });
-      return { delta };
+      return {};
     });
     if (result.state) return result;
-    return send(uid, trip, 1, user.phoneNumber, result.delta);
+    return send(uid, trip, 1, user.phoneNumber);
   }
 
   async function stop(data, context) {
@@ -213,8 +272,11 @@ function createService({
         (current.sid && current.sid !== body.CallSid)
       )
         return "ignore";
+      if (!body.CallSid || (!final && body.CallStatus !== "in-progress"))
+        return "ignore";
+      await settle(tx, uid, ref, current);
       if (!final) {
-        tx.update(ref, { machine, sid: body.CallSid });
+        tx.update(ref, { machine, sid: body.CallSid, state: "requested" });
         return current.acknowledged || machine ? "ignore" : "speak";
       }
       const missed =
@@ -223,7 +285,6 @@ function createService({
         ["busy", "no-answer"].includes(body.CallStatus);
       if (
         missed &&
-        current.counted &&
         current.attempt === 1 &&
         !current.acknowledged &&
         +clock() - millis(current.created) < 90000
@@ -244,12 +305,17 @@ function createService({
     });
     if (result === "retry") {
       const user = await auth.getUser(uid);
+      const retry = (await ref.get()).data();
+      if (!retry) return "ignore";
       if (
         !user.disabled &&
         user.phoneNumber &&
-        !(await ref.get()).data()?.acknowledged
+        (!body.To || body.To === user.phoneNumber) &&
+        retry.attempt === 2 &&
+        !retry.acknowledged
       )
         await send(uid, trip, 2, user.phoneNumber);
+      else await ref.update({ state: "missed", finished: true });
     }
     return result;
   }

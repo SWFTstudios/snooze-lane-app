@@ -102,3 +102,26 @@ integration("only a signed voice request can play the message", async () => {
   await api.wakeUpStatus(req, res);
   assert.match(result, /<Hangup/);
 });
+
+integration(
+  "existing verified subscriptions block duplicate cross-platform checkout",
+  async () => {
+    const id = randomUUID();
+    const rider = { auth: { uid: id, token: {} } };
+    const ref = admin.firestore().doc("Users/" + id + "/Subscription/current");
+    await ref.set({
+      subscriptionType: "workWarriorAnnual",
+      verifiedBy: "stripe",
+      expiryDate: new Date(Date.now() + 60000),
+    });
+    await assert.rejects(api.purchaseAccount.run({}, rider), {
+      code: "failed-precondition",
+    });
+    await ref.update({ verifiedBy: "apple" });
+    process.env.STRIPE_PRICE_MONTHLY = "staging";
+    await assert.rejects(
+      api.createCheckoutSession.run({ priceId: "staging" }, rider),
+      { code: "failed-precondition" },
+    );
+  },
+);
