@@ -56,7 +56,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci
+      - run: npm ci && npm run lint && npm audit --audit-level=high
         working-directory: functions
       - name: Test against isolated Firestore
         working-directory: functions

@@ -7,7 +7,8 @@
     "start": "npm run shell",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
-    "test": "node --test"
+    "test": "node --test",
+    "lint": "eslint ."
   },
   "engines": {
     "node": "22"
@@ -21,10 +22,17 @@
     "twilio": "^5.13.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^6.0.0",
-    "eslint": "^8.15.0",
-    "eslint-config-google": "^0.14.0",
-    "firebase": "^13.5.1"
+    "eslint": "^10.17.0",
+    "firebase": "^13.5.1",
+    "globals": "^17.15.0"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "uuid": "11.1.1",
+    "jsonwebtoken": {
+      "semver": "^7.8.6"
+    }
+  }
 }
