@@ -45,11 +45,8 @@ final class LocationManager: NSObject, ObservableObject {
     locationManager.pausesLocationUpdatesAutomatically = false
     locationManager.showsBackgroundLocationIndicator = true
 
-    // Trips are in memory. Retire registrations left behind by a previous process.
-    for region in locationManager.monitoredRegions
-    where region.identifier == "DestinationRegion" || UUID(uuidString: region.identifier) != nil {
-      locationManager.stopMonitoring(for: region)
-    }
+    authorizationStatus = locationManager.authorizationStatus
+    locationAccuracy = locationManager.accuracyAuthorization
 
     // Request authorization
     locationManager.requestWhenInUseAuthorization()
@@ -119,11 +116,16 @@ final class LocationManager: NSObject, ObservableObject {
     region.notifyOnExit = false
     monitoredRegion = region
     locationManager.startMonitoring(for: region)
+    locationManager.requestState(for: region)
   }
 
   func stopMonitoring() {
     trackingTrip = false
     locationManager.allowsBackgroundLocationUpdates = false
+    for region in locationManager.monitoredRegions
+    where region.identifier == "DestinationRegion" || UUID(uuidString: region.identifier) != nil {
+      locationManager.stopMonitoring(for: region)
+    }
     if let region = monitoredRegion { locationManager.stopMonitoring(for: region) }
     monitoredRegion = nil
   }
@@ -221,6 +223,10 @@ extension LocationManager: CLLocationManagerDelegate {
     } else {
       print("❌ Other error: \(error.localizedDescription)")
     }
+  }
+
+  func locationManager(_ manager: CLLocationManager, didDetermineState state: CLRegionState, for region: CLRegion) {
+    if state == .inside { locationManager(manager, didEnterRegion: region) }
   }
 
   func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {

@@ -480,7 +480,6 @@ class LoginViewModel: ObservableObject {
 
                     let userData: [String: Any] = [
                         "phoneNumber": phoneNumber,
-                        "CallCount": 0,
                         "lastLogin": Date(),
                         "deviceInfo": UIDevice.current.model,
                         "appVersion": Bundle.main.infoDictionary?["CFBundleShortVersionString"]

@@ -386,7 +386,7 @@ struct SleepAreaChartView: View {
                                 let controlX = (prevX + x) / 2
                                 path.addCurve(
                                     to: CGPoint(x: x, y: y),
-                                    control1: CGPoint(x: controlX, y: path.currentPoint?.y ?? y),
+                                    control1: CGPoint(x: controlX, y: path.currentPoint?.y ?? CGFloat(y)),
                                     control2: CGPoint(x: controlX, y: y)
                                 )
                             }
@@ -425,7 +425,7 @@ struct SleepAreaChartView: View {
                                 let controlX = (prevX + x) / 2
                                 path.addCurve(
                                     to: CGPoint(x: x, y: y),
-                                    control1: CGPoint(x: controlX, y: path.currentPoint?.y ?? y),
+                                    control1: CGPoint(x: controlX, y: path.currentPoint?.y ?? CGFloat(y)),
                                     control2: CGPoint(x: controlX, y: y)
                                 )
                             }

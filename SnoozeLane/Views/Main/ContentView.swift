@@ -37,6 +37,7 @@ struct ContentView: View {
         .onChange(of: loginViewModel.status) { _, signedIn in
             if !signedIn && trip.isStarted { trip.stopTrip() }
         }
+        .onAppear { trip.restoreIfNeeded() }
         .fontDesign(.rounded)
         .tint(.laneAccent)
         .preferredColorScheme(.dark)

@@ -28,6 +28,7 @@ struct SnoozeLaneApp: App {
     private var subscriptionManager: SubscriptionManager { tripProgressViewModel.subscriptionManager }
 
     init() {
+        if FirebaseApp.app() == nil { FirebaseApp.configure() }
         let search = LocationSearchViewModel(locationManager: .shared)
         _locationSearchViewModel = StateObject(wrappedValue: search)
         _tripProgressViewModel = StateObject(wrappedValue: TripProgressViewModel(locationViewModel: search))
@@ -52,30 +53,10 @@ struct SnoozeLaneApp: App {
                 .environmentObject(locationManager)
                 .environmentObject(subscriptionManager)
                 .environmentObject(windowSharedModel)
-                .onOpenURL { url in
-                    handlePaymentURL(url)
+                .task(id: loginViewModel.status) {
+                    if loginViewModel.status { await StoreKitManager.shared.restore(manual: false) }
                 }
-            //                .environmentObject(TripProgressViewModel(locationViewModel: locationSearchViewModel))
-        }
-    }
-
-    private func handlePaymentURL(_ url: URL) {
-        guard url.scheme == "snoozelane" else { return }
-
-        if url.host == "payment" {
-            if url.path.contains("success") {
-                // Payment successful
-                DispatchQueue.main.async {
-                    self.subscriptionManager.showPaymentSuccessAlert = true
-                    // Refresh subscription status
-                    self.subscriptionManager.loadSubscription()
-                }
-            } else if url.path.contains("cancel") {
-                // Payment cancelled
-                DispatchQueue.main.async {
-                    self.subscriptionManager.showPaymentCancelAlert = true
-                }
-            }
+                .onOpenURL { url in _ = Auth.auth().canHandle(url) }
         }
     }
 }
@@ -96,7 +77,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate,
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        FirebaseApp.configure()
+        if FirebaseApp.app() == nil { FirebaseApp.configure() }
 
         // Register for remote notifications
         if #available(iOS 10.0, *) {
@@ -137,15 +118,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate,
         fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
     ) {
 
-        // Handle background notifications
-        if let messageID = userInfo["gcm.message_id"] {
-            print("Message ID: \(messageID)")
-        }
-
-        // Print full message.
-        print(userInfo)
-
-        completionHandler(UIBackgroundFetchResult.newData)
+        completionHandler(Auth.auth().canHandleNotification(userInfo) ? .noData : .newData)
     }
 
     // Implement the method to get the device token for push notifications

@@ -9,6 +9,8 @@ import AVFoundation
 import AudioToolbox
 import Combine
 import CoreLocation
+import MapKit
+import FirebaseFirestore
 import Firebase
 import FirebaseAppCheck
 import FirebaseAuth
@@ -33,6 +35,57 @@ final class TripProgressViewModel: NSObject, ObservableObject {
   @Published var distance: Double = 0.0
   @Published var tripCompleted: Bool = false
   private var alarm: ArrivalAlarm?
+  @Published private(set) var callStatus = "Requesting wake-up call…"
+  private var callListener: ListenerRegistration?
+  private var rider: String?
+  private static let tripURL = URL.applicationSupportDirectory.appending(path: "active-trip.json")
+  private struct SavedTrip: Codable {
+    let uid: String
+    let id: UUID
+    let started: Date
+    let radius: Double
+    let latitude: Double
+    let longitude: Double
+    let mode: String
+    let title: String?
+  }
+
+  func restoreIfNeeded() {
+    guard !isStarted, let uid = Auth.auth().currentUser?.uid,
+          let data = try? Data(contentsOf: Self.tripURL),
+          let saved = try? JSONDecoder().decode(SavedTrip.self, from: data) else { return }
+    guard saved.uid == uid, (-43200...0).contains(saved.started.timeIntervalSinceNow) else {
+      try? FileManager.default.removeItem(at: Self.tripURL)
+      locationManager.stopMonitoring()
+      return
+    }
+    let stop = CLLocation(latitude: saved.latitude, longitude: saved.longitude)
+    let session = ArrivalAlarm(radius: saved.radius, id: saved.id)
+    alarm = session
+    rider = uid
+    destination = stop
+    alarmDistanceThreshold = saved.radius
+    tripStartTime = saved.started
+    transportationMode = saved.mode
+    locationViewModel.selectedSnoozeLaneLocation = SnoozeLaneLocation(
+        title: saved.title, subtitle: nil, coordinate: stop.coordinate, placemark: MKPlacemark(coordinate: stop.coordinate))
+    isStarted = true
+    locationManager.startMonitoring(stop, alarm:session)
+  }
+
+  private func saveTrip(_ session: ArrivalAlarm, destination: CLLocation, uid: String) {
+    let snapshot = SavedTrip(uid:uid, id:session.id, started:Date(), radius:session.radius,
+        latitude:destination.coordinate.latitude, longitude:destination.coordinate.longitude,
+        mode:transportationMode, title:locationViewModel.selectedSnoozeLaneLocation?.title)
+    do {
+      try FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories:true)
+      try JSONEncoder().encode(snapshot).write(to:Self.tripURL, options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+      var url = Self.tripURL
+      var attributes = URLResourceValues()
+      attributes.isExcludedFromBackup = true
+      try url.setResourceValues(attributes)
+    } catch { print("Unable to persist active trip") }
+  }
   @Published private(set) var callFailed = false
   @Published private(set) var notificationFailed = false
   @Published var actualTripDistance: Double = 0.0  // Total distance traveled during trip
@@ -153,11 +206,14 @@ final class TripProgressViewModel: NSObject, ObservableObject {
 
   @discardableResult
   func startTrip() -> Bool {
-    guard !isStarted, let destination, locationManager.canTrack,
+    guard !isStarted, let uid = Auth.auth().currentUser?.uid, let destination, locationManager.canTrack,
       alarmDistanceThreshold.isFinite, alarmDistanceThreshold > 0
     else { return false }
     let session = ArrivalAlarm(radius: alarmDistanceThreshold)
     alarm = session
+    rider = uid
+    saveTrip(session, destination: destination, uid: uid)
+    callStatus = "Requesting wake-up call…"
     callFailed = false
     notificationFailed = false
     actualTripDistance = 0
@@ -171,6 +227,7 @@ final class TripProgressViewModel: NSObject, ObservableObject {
 
   private func arrive() {
     guard let alarm, alarm.fired, !hasReachedDestination else { return }
+    try? FileManager.default.removeItem(at: Self.tripURL)
     hasReachedDestination = true
     distance = 0
     progress = 1
@@ -199,14 +256,25 @@ final class TripProgressViewModel: NSObject, ObservableObject {
     NotificationCenter.default.post(
       name: .tripCompleted, object: nil,
       userInfo: ["count": completedTripsCount])
-    Task { @MainActor in
-      await subscriptionManager.recordTrip()
-      NotificationCenter.default.post(name: .subscriptionUpdated, object: nil)
-    }
-
     // Snapshot the trip before dismissal. A late response must never affect the next trip.
     let end = Date()
-    let userID = Auth.auth().currentUser?.uid
+    let userID = rider
+    if let userID {
+      callListener = Firestore.firestore().collection("Users").document(userID)
+        .collection("wakeCalls").document(alarm.id.uuidString.lowercased())
+        .addSnapshotListener { [weak self] doc, _ in
+          guard let self, self.alarm?.id == alarm.id,
+                let state = doc?.data()?["state"] as? String else { return }
+          switch state {
+          case "requested": self.callStatus = "Wake-up call requested"
+          case "completed": self.callStatus = "Call ended"
+          case "missed": self.callStatus = "No answer. Check your stop."
+          case "failed", "canceled", "rejected", "unknown": self.callStatus = "Call could not be confirmed"
+          case "sending": self.callStatus = "Requesting wake-up call…"
+          default: break
+          }
+        }
+    }
     Task {
       @MainActor [
         tripStartTime, tripOrigin, destination, transportationMode,
@@ -214,21 +282,31 @@ final class TripProgressViewModel: NSObject, ObservableObject {
         title = locationViewModel.selectedSnoozeLaneLocation?.title
       ] in
       defer { delivery.finish() }
+      guard let userID, Auth.auth().currentUser?.uid == userID else { return }
+      let function = Functions.functions().httpsCallable("makeCallOnTrigger")
+      function.timeoutInterval = 10
       var called = false
-      do {
-        let function = Functions.functions().httpsCallable("makeCallOnTrigger")
-        function.timeoutInterval = 20
-        _ = try await function.call(["tripID": alarm.id.uuidString])
-        called = true
-      } catch {
-        print("Wake-up call unavailable: \(error.localizedDescription)")
+      for attempt in 0..<3 {
+        guard self.alarm?.id == alarm.id, self.rider == userID,
+              Auth.auth().currentUser?.uid == userID, -end.timeIntervalSinceNow < 40 else { break }
+        do {
+          let response = try await function.call(["tripID":alarm.id.uuidString,
+              "arrivedAt":Int64(end.timeIntervalSince1970 * 1000), "timeZone":TimeZone.current.identifier])
+          let state = (response.data as? [String:Any])?["state"] as? String
+          called = ["requested","completed","missed"].contains(state ?? "")
+          if state != "sending" { break }
+        } catch {
+          let code = FunctionsErrorCode(rawValue:(error as NSError).code)
+          if ![FunctionsErrorCode.unavailable, .deadlineExceeded, .internal].contains(where: { $0 == code }) { break }
+        }
+        if attempt < 2 { try? await Task.sleep(nanoseconds: 2_000_000_000) }
       }
       if self.alarm?.id == alarm.id {
         self.callMade = called
         self.callFailed = !called
+        if !called && self.callStatus == "Requesting wake-up call…" { self.callStatus = "Call could not be confirmed" }
       }
-      guard let userID, Auth.auth().currentUser?.uid == userID else { return }
-      if called { Task { await self.incrementCallCount(userID: userID) } }
+      guard Auth.auth().currentUser?.uid == userID else { return }
       guard let tripOrigin, let destination, let tripStartTime else { return }
       let origin = await LocationGeocodingManager.shared.getAddress(from: tripOrigin)
       let address = await LocationGeocodingManager.shared.getAddress(from: destination)
@@ -252,24 +330,16 @@ final class TripProgressViewModel: NSObject, ObservableObject {
     }
   }
 
-  @MainActor
-  private func incrementCallCount(userID: String) async {
-    let user = Firestore.firestore().collection("Users").document(userID)
-    do {
-      try await user.updateData(["CallCount": FieldValue.increment(Int64(1))])
-      let snapshot = try await user.getDocument()
-      guard Auth.auth().currentUser?.uid == userID,
-        let count = snapshot.data()?["CallCount"] as? Int
-      else { return }
-      NotificationCenter.default.post(
-        name: .callCountUpdated, object: nil,
-        userInfo: ["count": count])
-    } catch {
-      print("Could not update call count: \(error.localizedDescription)")
-    }
-  }
-
   func stopTrip() {
+    try? FileManager.default.removeItem(at: Self.tripURL)
+    callListener?.remove()
+    callListener = nil
+    if let alarm, hasReachedDestination, rider == Auth.auth().currentUser?.uid {
+      Task {
+        _ = try? await Functions.functions().httpsCallable("acknowledgeWakeUp").call(["tripID":alarm.id.uuidString])
+      }
+    }
+    rider = nil
     locationManager.stopMonitoring()
     alarm = nil
     isStarted = false

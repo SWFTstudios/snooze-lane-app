@@ -2,7 +2,11 @@ import Foundation
 
 /// A fresh instance owns one trip. GPS and region events share the same latch.
 struct ArrivalAlarm {
-  let id = UUID()
+  let id: UUID
+  init(radius: Double, id: UUID = UUID()) {
+    self.id = id
+    self.radius = radius
+  }
   let radius: Double
   private(set) var fired = false
 

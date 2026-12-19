@@ -1,26 +1,146 @@
-// Scope in-flight requests to the rider. A different rider can arrive at the same time.
-exports.createWakeUpCall = ({ auth, calls, from, HttpsError }) => {
-    const pending = new Set();
-    return async (_data, context) => {
-        const uid = context.auth?.uid;
-        if (!uid) throw new HttpsError('unauthenticated', 'Sign in to request a wake-up call.');
-        if (pending.has(uid)) throw new HttpsError('resource-exhausted', 'Call already in progress.');
-        pending.add(uid);
+const { HttpsError } = require('firebase-functions/v1').https;
+const { FieldValue } = require('firebase-admin/firestore');
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const millis = date => date?.toMillis?.() ?? date?.getTime?.() ?? 0;
+const day = (date, timeZone) => new Intl.DateTimeFormat('en-CA', {timeZone}).format(date);
+function fail(code, message) { throw new HttpsError(code, message); }
+
+function allowance(sub, now, zone, admin) {
+    const type = sub.subscriptionType || 'free';
+    const delta = {totalTripsCompleted: FieldValue.increment(1)};
+    if (type === 'free') {
+        const last = millis(sub.lastFreeTripDate);
+        if (last && day(last, zone) === day(now, zone)) fail('resource-exhausted', 'Free trip used.');
+        return {...delta, lastFreeTripDate: now, freeTripsUsed: 1, timeZone: zone};
+    }
+    if (type === 'admin' && admin === true) return delta;
+    // Existing client-written paid plans must be reconciled before migration.
+    if (!['apple', 'stripe', 'migration'].includes(sub.verifiedBy)) fail('permission-denied', 'Restore your purchase.');
+    if (type === 'lightPack' && sub.lightPackTripsRemaining > 0) {
+        return {...delta, lightPackTripsRemaining: FieldValue.increment(-1)};
+    }
+    if (millis(sub.expiryDate) <= now.getTime()) fail('failed-precondition', 'Plan expired.');
+    if (['workWarriorAnnual', 'workWarriorMonthly'].includes(type)) return delta;
+    if (['commuterAnnual', 'commuterMonthly'].includes(type)) {
+        const reset = millis(sub.monthlyTripsResetDate);
+        const used = reset && reset <= now.getTime() ? 0 : (sub.monthlyTripsUsed || 0);
+        if (used >= 30) fail('resource-exhausted', 'Monthly allowance used.');
+        const next = new Date(now);
+        next.setUTCMonth(next.getUTCMonth() + 1);
+        return {...delta, monthlyTripsUsed: used + 1, monthlyTripsResetDate: reset > now.getTime() ? sub.monthlyTripsResetDate : next};
+    }
+    fail('permission-denied', 'No eligible plan.');
+}
+
+function freePlan(userId, now) {
+    return {userId, startDate: now, subscriptionType: 'free', freeTripsUsed: 0,
+        totalTripsCompleted: 0, monthlyTripsUsed: 0, lightPackTripsRemaining: 0, overageCharges: 0};
+}
+
+function createService({db, auth, calls, from, callbackURL, clock = () => new Date()}) {
+    const rider = uid => db.collection('Users').doc(uid);
+    const job = (uid, trip) => rider(uid).collection('wakeCalls').doc(trip);
+    const gate = uid => rider(uid).collection('private').doc('callGate');
+    const plan = uid => rider(uid).collection('Subscription').doc('current');
+    function identify(data, context) {
+        if (!context.auth?.uid) fail('unauthenticated', 'Sign in first.');
+        if (typeof data?.tripID !== 'string' || !uuid.test(data.tripID)) fail('invalid-argument', 'Invalid trip.');
+        return [context.auth.uid, data.tripID.toLowerCase()];
+    }
+
+    async function send(uid, trip, attempt, phone, delta) {
+        const ref = job(uid, trip);
+        const url = callbackURL + '?' + new URLSearchParams({uid, trip, attempt: String(attempt)});
+        let call;
         try {
-            const { phoneNumber } = await auth.getUser(uid);
-            if (!phoneNumber) throw new HttpsError('not-found', 'No verified phone number.');
-            await calls.create({
-                to: phoneNumber,
-                from,
-                twiml: '<Response><Say>This is Snoozelane. You are approaching your stop.</Say></Response>',
-            });
-            return { result: 'Call initiated' };
+            call = await calls.create({from, to: phone, timeout: 20, machineDetection: 'Enable',
+                url, method: 'POST', statusCallback: url, statusCallbackMethod: 'POST',
+                statusCallbackEvent: ['completed']});
         } catch (error) {
-            if (error instanceof HttpsError) throw error;
-            console.error('Wake-up call failed', error.code);
-            throw new HttpsError('internal', 'Unable to start wake-up call.');
-        } finally {
-            pending.delete(uid);
+            // A transport timeout may have occurred AFTER acceptance. Never blindly redial.
+            const state = error.status >= 400 && error.status < 500 ? 'rejected' : 'unknown';
+            await ref.update({state});
+            fail('unavailable', 'Call could not be confirmed.');
         }
-    };
-};
+        await db.runTransaction(async tx => {
+            const current = (await tx.get(ref)).data();
+            if (!current || current.attempt !== attempt) return;
+            if (delta && !current.counted) {
+                const sub = (await tx.get(plan(uid))).data();
+                if (!sub) tx.set(plan(uid), freePlan(uid, clock()));
+                tx.set(plan(uid), delta, {merge:true});
+                tx.set(rider(uid), {CallCount: FieldValue.increment(1)}, {merge:true});
+            }
+            tx.update(ref, {sid: call.sid, counted: true,
+                state: current.state === 'sending' ? 'requested' : current.state});
+        });
+        return {state:'requested'};
+    }
+
+    async function trigger(data, context) {
+        const [uid, trip] = identify(data, context);
+        const ref = job(uid, trip);
+        const user = await auth.getUser(uid);
+        if (!user.phoneNumber || user.disabled) fail('failed-precondition', 'Verified phone required.');
+        const now = clock();
+        const result = await db.runTransaction(async tx => {
+            const previous = (await tx.get(ref)).data();
+            if (previous) return {state: previous.state};
+            if (!Number.isFinite(data.arrivedAt) || data.arrivedAt > +now + 15000 || data.arrivedAt < +now - 90000)
+                fail('failed-precondition', 'Arrival expired.');
+            const lock = (await tx.get(gate(uid))).data();
+            if (millis(lock?.until) > +now) fail('resource-exhausted', 'Please wait before another call.');
+            const sub = (await tx.get(plan(uid))).data() || {};
+            const zone = sub.timeZone || data.timeZone || 'UTC';
+            try { day(now, zone); } catch { fail('invalid-argument', 'Invalid time zone.'); }
+            const delta = allowance(sub, now, zone, context.auth.token?.admin);
+            tx.set(ref, {state:'sending', attempt:1, created:now, expiresAt:new Date(+now+86400000),
+                phoneUID:user.metadata?.creationTime || null});
+            tx.set(gate(uid), {until:new Date(+now+120000), trip});
+            return {delta};
+        });
+        if (result.state) return result;
+        return send(uid, trip, 1, user.phoneNumber, result.delta);
+    }
+
+    async function stop(data, context) {
+        const [uid, trip] = identify(data, context);
+        const ref = job(uid, trip);
+        await db.runTransaction(async tx => {
+            if ((await tx.get(ref)).exists) tx.update(ref, {acknowledged:true});
+            else tx.set(ref, {state:'cancelled', acknowledged:true, expiresAt:new Date(+clock()+86400000)});
+        });
+        return {state:'acknowledged'};
+    }
+
+    async function callback({uid, trip, attempt}, body) {
+        const ref = job(uid, trip);
+        const machine = /^(machine|fax)/.test(body.AnsweredBy || '');
+        const final = ['completed','busy','no-answer','failed','canceled'].includes(body.CallStatus);
+        const result = await db.runTransaction(async tx => {
+            const current = (await tx.get(ref)).data();
+            if (!current || current.attempt !== Number(attempt) || current.finished ||
+                (current.sid && current.sid !== body.CallSid)) return 'ignore';
+            if (!final) {
+                tx.update(ref, {machine, sid:body.CallSid});
+                return current.acknowledged || machine ? 'ignore' : 'speak';
+            }
+            const missed = current.machine || machine || ['busy','no-answer'].includes(body.CallStatus);
+            if (missed && current.counted && current.attempt === 1 && !current.acknowledged &&
+                +clock() - millis(current.created) < 90000) {
+                tx.update(ref, {state:'sending', attempt:2, sid:null, machine:false});
+                return 'retry';
+            }
+            tx.update(ref, {finished:true, state:missed ? 'missed' : body.CallStatus});
+            return 'ignore';
+        });
+        if (result === 'retry') {
+            const user = await auth.getUser(uid);
+            if (!user.disabled && user.phoneNumber && !(await ref.get()).data()?.acknowledged)
+                await send(uid, trip, 2, user.phoneNumber);
+        }
+        return result;
+    }
+    return {trigger, stop, callback};
+}
+module.exports = {createService, allowance, freePlan};

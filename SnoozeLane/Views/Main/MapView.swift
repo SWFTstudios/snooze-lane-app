@@ -118,6 +118,7 @@ struct MapView: View {
       .animation(.easeInOut(duration: 0.4), value: mapState)
     }
     .onAppear {
+      tripProgressViewModel.restoreIfNeeded()
       locationManager.startUpdatingLocation()
       if tripProgressViewModel.isStarted {
         alarmDistance = tripProgressViewModel.alarmDistanceThreshold
@@ -298,6 +299,8 @@ struct AlarmSettingsCard: View {
           }
         }.font(.subheadline.bold())
       }
+      Text("Keep Snoozelane running. Calls require a connection and may retry once. Silent mode or Focus can mute alerts.")
+        .font(.footnote).foregroundStyle(.secondary)
       Button("Start trip", action: onStartTrip)
         .buttonStyle(OpalButtonStyle()).disabled(!manager.canTrack)
     }
@@ -327,10 +330,7 @@ struct TripProgressCard: View {
       .font(.headline).foregroundStyle(Color.laneMint).lineLimit(2)
       if reached {
         Text("You’re close to \(title)").font(.title2.bold())
-        Text(
-          trip.callFailed
-            ? "Wake-up call unavailable"
-            : (trip.callMade ? "Wake-up call requested" : "Requesting wake-up call…"))
+        Text(trip.callStatus)
         if trip.notificationFailed {
           Text("Notification unavailable").foregroundStyle(Color.laneAccent)
         }

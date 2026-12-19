@@ -31,5 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci && node --test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
         working-directory: functions
+      - name: Test against isolated Firestore
+        working-directory: functions
+        run: |
+          curl -fsSL https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar -o "$RUNNER_TEMP/firestore.jar"
+          java -jar "$RUNNER_TEMP/firestore.jar" --host 127.0.0.1 --port 8899 --project_id demo-snooze --rules ../firestore.rules > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          export FIRESTORE_EMULATOR_HOST=127.0.0.1:8899
+          for i in {1..30}; do curl -s "http://$FIRESTORE_EMULATOR_HOST/" && break || sleep 1; done
+          node -e "require('./index');require('./purchases')"
+          npm test
