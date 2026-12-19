@@ -132,7 +132,7 @@ class TripLogStorageManager: ObservableObject {
     }
 
     /// Upload multiple trip logs in batch
-    func uploadTripLogs(_ trips: [Trip]) async -> (successCount: Int, failureCount: Int) {
+    func uploadTripLogs(_ trips: [Trip], owner: String? = Auth.auth().currentUser?.uid) async -> (successCount: Int, failureCount: Int) {
         guard !trips.isEmpty else { return (0, 0) }
 
         await MainActor.run {
@@ -145,6 +145,7 @@ class TripLogStorageManager: ObservableObject {
         var failureCount = 0
 
         for (index, trip) in trips.enumerated() {
+            guard let owner, owner == Auth.auth().currentUser?.uid else { break }
             let success = await uploadTripLog(trip)
             if success {
                 successCount += 1
@@ -472,7 +473,7 @@ class TripLogStorageManager: ObservableObject {
             systemVersion: UIDevice.current.systemVersion,
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
                 ?? "Unknown",
-            identifier: UIDevice.current.identifierForVendor?.uuidString ?? "Unknown"
+            identifier: "Not collected"
         )
     }
 

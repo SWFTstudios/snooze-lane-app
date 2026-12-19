@@ -33,15 +33,6 @@ struct SnoozeLaneApp: App {
         _locationSearchViewModel = StateObject(wrappedValue: search)
         _tripProgressViewModel = StateObject(wrappedValue: TripProgressViewModel(locationViewModel: search))
 
-        // Initialize Google Mobile Ads
-        #if canImport(GoogleMobileAds)
-            MobileAds.shared.start(completionHandler: nil)
-
-            // Set test device identifiers for development
-            MobileAds.shared.requestConfiguration.testDeviceIdentifiers = [
-                "46c658083659f34c29e3a2de4abfb1d9"  // Your test device ID
-            ]
-        #endif
     }
 
     var body: some Scene {
@@ -79,20 +70,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate,
     ) -> Bool {
         if FirebaseApp.app() == nil { FirebaseApp.configure() }
 
-        // Register for remote notifications
-        if #available(iOS 10.0, *) {
-            // For iOS 10 display notification (sent via APNS)
-            UNUserNotificationCenter.current().delegate = self
-            let authOptions: UNAuthorizationOptions = [.alert, .badge, .sound]
-            UNUserNotificationCenter.current().requestAuthorization(
-                options: authOptions,
-                completionHandler: { _, _ in })
-        } else {
-            let settings: UIUserNotificationSettings =
-                UIUserNotificationSettings(types: [.alert, .badge, .sound], categories: nil)
-            application.registerUserNotificationSettings(settings)
-        }
-
+        UNUserNotificationCenter.current().delegate = self
         application.registerForRemoteNotifications()
 
         // Set up Firebase messaging delegate
@@ -127,11 +105,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
     ) {
 
-        // Here, you might want to send the device token to server or further process it
-        let tokenParts = deviceToken.map { data in String(format: "%02.2hhx", data) }
-        let token = tokenParts.joined()
-        print("Device Token: \(token)")
-
         let firebaseAuth = Auth.auth()
         firebaseAuth.setAPNSToken(deviceToken, type: AuthAPNSTokenType.unknown)
     }
@@ -146,7 +119,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate,
     // MARK: - Firebase Messaging Delegate
 
     func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
-        print("Firebase registration token: \(String(describing: fcmToken))")
+
 
         let dataDict: [String: String] = ["token": fcmToken ?? ""]
         NotificationCenter.default.post(
@@ -181,3 +154,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Tab bar functionality removed - using floating buttons instead
     }
 }
+
+// Legacy diagnostics include coordinates, phone numbers and tokens. Never emit them in Release.
+#if !DEBUG
+func print(_ values: Any..., separator: String = " ", terminator: String = "\n") {}
+#endif

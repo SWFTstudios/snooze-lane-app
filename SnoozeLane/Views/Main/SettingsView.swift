@@ -2,6 +2,7 @@ import Contacts
 import ContactsUI
 import Firebase
 import FirebaseAuth
+import FirebaseFirestore
 import FirebaseFunctions
 import LinkPresentation
 import MapKit
@@ -26,11 +27,8 @@ class SettingsViewModel: ObservableObject {
     @Published var defaultAlarmRadius: Int = 500
     @Published var showReviewPopup: Bool = false
 
-    private var observer: NSObjectProtocol?
-    private var observers: [NSObjectProtocol] = []
-    private let notificationCenter = NotificationCenter.default
-    private let db = Firestore.firestore()
-    private let logger = Logger(subsystem: "com.snoozelane.app", category: "Settings")
+    private var authListener: AuthStateDidChangeListenerHandle?
+    private var countListener: ListenerRegistration?
 
     init() {
         // Load saved settings from UserDefaults
@@ -73,150 +71,28 @@ class SettingsViewModel: ObservableObject {
             print("🗺️ SettingsViewModel initialized - Map type set to default: \(selectedMapType)")
         }
 
-        setupObserver()
-
-        // Only fetch call count if user is logged in
-        if isUserLoggedIn() {
-            fetchCallCount()
-        }
-    }
-
-    deinit {
-        // Remove all observers
-        for observer in observers {
-            notificationCenter.removeObserver(observer)
-        }
-        observers.removeAll()
-    }
-
-    private func isUserLoggedIn() -> Bool {
-        return Auth.auth().currentUser != nil
-    }
-
-    private func setupObserver() {
-        logger.debug("🔄 Setting up call count and trip completion observers")
-
-        // Observer for call count updates
-        observer = notificationCenter.addObserver(
-            forName: .callCountUpdated,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            if let newCount = notification.userInfo?["count"] as? Int {
-                self?.logger.notice("📢 Received call count update: \(newCount)")
-                self?.callCount = newCount
-            }
-        }
-
-        // Observer for trip completion - refresh call count when trip completes
-        let tripObserver = notificationCenter.addObserver(
-            forName: .tripCompleted,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.logger.notice("🎯 Trip completed, refreshing call count...")
-            self?.fetchCallCount()
-        }
-
-        // Store both observers - unwrap the optional observer
-        if let unwrappedObserver = observer {
-            observers.append(unwrappedObserver)
-        }
-        observers.append(tripObserver)
-
-        // Add Firebase Auth state listener
-        _ = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            DispatchQueue.main.async {
-                if let user = user {
-                    self?.logger.debug("👤 Firebase Auth: User logged in with ID: \(user.uid)")
-                    // User is logged in, fetch call count
-                    self?.fetchCallCount()
-                } else {
-                    self?.logger.debug("👤 Firebase Auth: User logged out")
-                    // User is logged out, reset call count and clear any pending operations
-                    self?.callCount = 0
-                    self?.observers.removeAll()
+        authListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            guard let self else { return }
+            self.countListener?.remove()
+            self.callCount = 0
+            guard let uid = user?.uid else { return }
+            self.countListener = Firestore.firestore().collection("Users").document(uid)
+                .addSnapshotListener { [weak self] snapshot, _ in
+                    guard Auth.auth().currentUser?.uid == uid else { return }
+                    self?.callCount = snapshot?.data()?["CallCount"] as? Int ?? 0
                 }
-            }
         }
     }
 
-    func fetchCallCount() {
-        guard isUserLoggedIn() else {
-            logger.error("❌ Cannot fetch call count: User not logged in")
-            return
-        }
-
-        let userID = Auth.auth().currentUser!.uid
-        logger.debug("📊 Fetching call count for user: \(userID)")
-
-        db.collection("Users").document(userID).getDocument { [weak self] document, error in
-            if let error = error {
-                self?.logger.error("❌ Error getting call count: \(error.localizedDescription)")
-                return
-            }
-
-            if let document = document, document.exists {
-                if let count = document.data()?["CallCount"] as? Int {
-                    DispatchQueue.main.async {
-                        self?.logger.notice("📈 Initial call count fetched: \(count)")
-                        self?.callCount = count
-                    }
-                }
-            } else {
-                self?.logger.warning("⚠️ No document found for user")
-                // Initialize the call count for new users
-                self?.initializeUserCallCount(userID: userID)
-            }
-        }
-    }
-
-    private func initializeUserCallCount(userID: String) {
-        logger.debug("🆕 Initializing call count for new user: \(userID)")
-        db.collection("Users").document(userID).setData([
-            "CallCount": 0
-        ]) { [weak self] error in
-            if let error = error {
-                self?.logger.error("❌ Error initializing call count: \(error.localizedDescription)")
-            } else {
-                self?.logger.notice("✅ Successfully initialized call count to 0")
-                DispatchQueue.main.async {
-                    self?.callCount = 0
-                }
-            }
-        }
-    }
-
-    func resetCallCount() {
-        guard isUserLoggedIn() else {
-            logger.error("❌ Cannot reset call count: User not logged in")
-            return
-        }
-
-        let userID = Auth.auth().currentUser!.uid
-        logger.debug("🔄 Resetting call count for user: \(userID)")
-
-        db.collection("Users").document(userID).updateData([
-            "CallCount": 0
-        ]) { [weak self] error in
-            if let error = error {
-                self?.logger.error("❌ Error resetting call count: \(error.localizedDescription)")
-            } else {
-                self?.logger.notice("✅ Successfully reset call count to 0")
-                DispatchQueue.main.async {
-                    self?.callCount = 0
-                }
-            }
-        }
-    }
+    func resetCallCount() { callCount = 0 }
 
     func clearObservers() {
-        // Remove all observers
-        for observer in observers {
-            notificationCenter.removeObserver(observer)
-        }
-        observers.removeAll()
+        countListener?.remove()
+        if let authListener { Auth.auth().removeStateDidChangeListener(authListener) }
+        authListener = nil
     }
+
+    deinit { clearObservers() }
 }
 
 struct SettingsView: View {
@@ -239,6 +115,7 @@ struct SettingsView: View {
     @State private var alertTitle = ""
     @State private var showLocationPermissionsSheet = false
     @State private var showAddContactSheet = false
+    @ObservedObject private var ads = AdPrivacy.shared
     @State private var confirmDeletion = false
     @State private var deletingAccount = false
     @State private var deletionError = ""
@@ -246,7 +123,7 @@ struct SettingsView: View {
     @State private var showTripHistory = false
     @State private var showMeditationSounds = false
 
-    let twilioPhoneNumber = "8557096502"
+    let twilioPhoneNumber = "+18557096502"
 
     var body: some View {
         NavigationStack {
@@ -764,6 +641,10 @@ struct SettingsView: View {
                     }
                     .padding(.horizontal)
 
+                    if ads.needsOptions {
+                        Button("Advertising privacy choices") { ads.options() }
+                    }
+
                     Button("Delete account", role: .destructive) { confirmDeletion = true }
                         .disabled(deletingAccount)
                         .confirmationDialog("Delete your account, saved places, reviews and trip history permanently?",
@@ -771,7 +652,7 @@ struct SettingsView: View {
                             Button("Delete permanently", role: .destructive) { deleteAccount() }
                             Button("Cancel", role: .cancel) {}
                         } message: {
-                            Text("Deleting your account does not cancel an Apple subscription. Manage subscriptions in the App Store.")
+                            Text("Any linked web subscription will be canceled immediately. Manage Apple subscriptions separately in the App Store to stop renewal.")
                         }
                         .alert("Account deletion", isPresented: Binding(get: { !deletionError.isEmpty },
                               set: { if !$0 { deletionError = "" } })) { Button("OK") {} }
@@ -855,40 +736,6 @@ struct SettingsView: View {
         }
     }
 
-    func savePhoneNumber() {
-        let store = CNContactStore()
-        let contact = CNMutableContact()
-
-        // Set the name and other details
-        contact.givenName = "Snooze Lane"
-        contact.note =
-            "Check Focus settings to allow calls from this contact. \n\nSettings > Focus > Do Not Disturb > \nAllow Notifications from Snooze Lane under People and Apps"
-
-        // Set the phone number
-        contact.phoneNumbers = [
-            CNLabeledValue(
-                label: CNLabelPhoneNumberMain,
-                value: CNPhoneNumber(stringValue: twilioPhoneNumber))
-        ]
-
-        // Set the contact image if you have an image asset
-        if let imageData = UIImage(named: "appLogo")?.pngData() {
-            contact.imageData = imageData
-        }
-
-        let saveRequest = CNSaveRequest()
-        saveRequest.add(contact, toContainerWithIdentifier: nil)
-
-        do {
-            try store.execute(saveRequest)
-            savedContact = contact.copy() as? CNContact
-            showingSaveConfirmation = true  // Show confirmation alert on success
-        } catch {
-            print("Failed to save contact: \(error)")
-            showingSaveConfirmation = false  // Optionally handle error feedback
-        }
-    }
-
     private func deleteAccount() {
         deletingAccount = true
         Task { @MainActor in
@@ -899,6 +746,9 @@ struct SettingsView: View {
                 _ = try await function.call(["confirm": true])
                 tripProgressViewModel.stopTrip()
                 TripHistoryManager.shared.clearAllTrips()
+                if let domain = Bundle.main.bundleIdentifier {
+                    UserDefaults.standard.removePersistentDomain(forName: domain)
+                }
                 logout()
             } catch { deletionError = error.localizedDescription }
         }
@@ -1173,8 +1023,7 @@ struct TripCounterCard: View {
             // Only show reset button for admin users
             if subscriptionManager.currentSubscription?.subscriptionType == .admin {
                 Button("Reset Trip Counter") {
-                    tripProgressViewModel.completedTripsCount = 0
-                    UserDefaults.standard.set(0, forKey: "completedTripsCount")
+                    tripProgressViewModel.resetCompletedTrips()
                 }
                 .foregroundColor(.white)
                 .padding(.horizontal, 16)
@@ -1896,11 +1745,24 @@ struct AddContactSheet: View {
         isCreatingContact = true
 
         let store = CNContactStore()
+        if CNContactStore.authorizationStatus(for: .contacts) == .notDetermined {
+            store.requestAccess(for: .contacts) { allowed, _ in
+                DispatchQueue.main.async {
+                    if allowed { createContact() }
+                    else {
+                        isCreatingContact = false
+                        errorMessage = "Allow Contacts in Settings or save the number manually."
+                        showError = true
+                    }
+                }
+            }
+            return
+        }
         let contact = CNMutableContact()
 
         // Set the name and other details
         contact.givenName = "Snooze Lane"
-        contact.note = "Wake-up service - Add to favorites for Do Not Disturb bypass"
+
 
         // Set the phone number
         contact.phoneNumbers = [

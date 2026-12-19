@@ -117,6 +117,9 @@ struct MapView: View {
       }
       .animation(.easeInOut(duration: 0.4), value: mapState)
     }
+    .onChange(of: tripProgressViewModel.isStarted) { _, active in
+      if active { mapState = .tripInProgress }
+    }
     .onAppear {
       tripProgressViewModel.restoreIfNeeded()
       locationManager.startUpdatingLocation()
@@ -255,6 +258,7 @@ struct AlarmSettingsCard: View {
   @ObservedObject private var units = DistanceFormattingManager.shared
   @Environment(\.scenePhase) private var phase
   @State private var silent = false
+  @EnvironmentObject private var subscription: SubscriptionManager
 
   private var rest: String? {
     guard let fix = manager.location, let stop = search.selectedSnoozeLaneLocation else {
@@ -289,6 +293,10 @@ struct AlarmSettingsCard: View {
         ForEach(TransportationMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
       }.pickerStyle(.segmented)
       if let rest { Text(rest).font(.subheadline).foregroundStyle(.secondary) }
+      if manager.authorizationStatus == .authorizedWhenInUse {
+        Button("Allow background location for trip recovery") { manager.requestAuthorization() }
+          .font(.footnote.bold())
+      }
       if !manager.canTrack || silent {
         Button(
           !manager.canTrack
@@ -301,12 +309,19 @@ struct AlarmSettingsCard: View {
       }
       Text("Keep Snoozelane running. Calls require a connection and may retry once. Silent mode or Focus can mute alerts.")
         .font(.footnote).foregroundStyle(.secondary)
-      Button("Start trip", action: onStartTrip)
-        .buttonStyle(OpalButtonStyle()).disabled(!manager.canTrack)
+      if let error = subscription.errorMessage {
+        Button(error + " Retry") { subscription.loadSubscription() }
+      }
+      Button(subscription.currentSubscription == nil ? "Checking allowance…" : "Start trip", action: onStartTrip)
+        .buttonStyle(OpalButtonStyle()).disabled(!manager.canTrack || subscription.currentSubscription == nil)
     }
     .task(id: phase) {
       alarmDistance = min(5000, max(100, alarmDistance))
-      let settings = await UNUserNotificationCenter.current().notificationSettings()
+      let center = UNUserNotificationCenter.current()
+      if await center.notificationSettings().authorizationStatus == .notDetermined {
+        _ = try? await center.requestAuthorization(options: [.alert,.sound])
+      }
+      let settings = await center.notificationSettings()
       silent = settings.authorizationStatus != .authorized || settings.soundSetting != .enabled
     }
     .mapPanel()
@@ -346,6 +361,9 @@ struct TripProgressCard: View {
           } else {
             Label("Waiting for a GPS signal…", systemImage: "antenna.radiowaves.left.and.right")
           }
+        }
+        if trip.backupUnavailable {
+          Text("Backup notification unavailable. Keep the app open.").font(.footnote).foregroundStyle(Color.laneAccent)
         }
         ProgressView(value: trip.progress).tint(.laneMint)
         Text(

@@ -380,6 +380,12 @@ class LoginViewModel: ObservableObject {
     // sending Code To User....
 
     func sendCode() {
+        guard !loading else { return }
+        guard isPhoneNumberValid, getCountryCode().count + phNo.count <= 15 else {
+            errorMsg = "Enter a valid phone number without the country code."
+            error = true
+            return
+        }
         loading = true
 
         // Production-ready phone authentication for all devices

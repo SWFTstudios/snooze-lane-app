@@ -11,9 +11,8 @@ class ReviewsManager: ObservableObject {
     private let db = Firestore.firestore()
     private var listenerRegistration: ListenerRegistration?
     
-    init() {
-        // Start listening for reviews if user is authenticated
-        if Auth.auth().currentUser != nil {
+    init(moderating: Bool = false) {
+        if moderating, Auth.auth().currentUser != nil {
             startListening()
         }
     }

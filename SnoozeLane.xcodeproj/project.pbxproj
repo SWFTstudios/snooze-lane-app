@@ -13,6 +13,7 @@
 		1B6C8D472BC82705001C3A6B /* FavoriteDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6C8D462BC82705001C3A6B /* FavoriteDestination.swift */; };
 		1B7211532DAD85F400B25635 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 1B7211522DAD85F400B25635 /* GoogleService-Info.plist */; };
 		23E4BCE9067047DFAB090B00 /* Arrival.wav in Resources */ = {isa = PBXBuildFile; fileRef = 23E4BCE9067047DFAB090B01 /* Arrival.wav */; };
+		A47B0B139A054D8DA3ABC100 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A47B0B139A054D8DA3ABC101 /* PrivacyInfo.xcprivacy */; };
 		1B769FB52BE316310034AF83 /* RoundedCorners.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B769FB42BE316310034AF83 /* RoundedCorners.swift */; };
 		1B7AF34F2BB05152006BC27F /* SnoozeLaneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF34E2BB05152006BC27F /* SnoozeLaneApp.swift */; };
 		1B7AF3512BB05152006BC27F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF3502BB05152006BC27F /* ContentView.swift */; };
@@ -138,6 +139,7 @@
 		1B6C8D462BC82705001C3A6B /* FavoriteDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteDestination.swift; sourceTree = "<group>"; };
 		1B7211522DAD85F400B25635 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "SnoozeLane/GoogleService-Info.plist"; sourceTree = "<group>"; };
 		23E4BCE9067047DFAB090B01 /* Arrival.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = "Arrival.wav"; path = "SnoozeLane/Arrival.wav"; sourceTree = "<group>"; };
+		A47B0B139A054D8DA3ABC101 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = "PrivacyInfo.xcprivacy"; path = "SnoozeLane/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
 		1B769FB42BE316310034AF83 /* RoundedCorners.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoundedCorners.swift; sourceTree = "<group>"; };
 		1B7AF34B2BB05152006BC27F /* SnoozeLane.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SnoozeLane.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1B7AF34E2BB05152006BC27F /* SnoozeLaneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnoozeLaneApp.swift; sourceTree = "<group>"; };
@@ -287,6 +289,7 @@
 			children = (
 				1B7211522DAD85F400B25635 /* GoogleService-Info.plist */,
 				23E4BCE9067047DFAB090B01 /* Arrival.wav */,
+				A47B0B139A054D8DA3ABC101 /* PrivacyInfo.xcprivacy */,
 				1B7AF34D2BB05152006BC27F /* SnoozeLane */,
 				1B7AF35E2BB05155006BC27F /* SnoozeLaneTests */,
 				1B7AF3682BB05155006BC27F /* SnoozeLaneUITests */,
@@ -700,6 +703,7 @@
 			files = (
 				1B7211532DAD85F400B25635 /* GoogleService-Info.plist in Resources */,
 				23E4BCE9067047DFAB090B00 /* Arrival.wav in Resources */,
+				A47B0B139A054D8DA3ABC100 /* PrivacyInfo.xcprivacy in Resources */,
 				1B7AF3562BB05154006BC27F /* Preview Assets.xcassets in Resources */,
 				1B7AF3532BB05154006BC27F /* Assets.xcassets in Resources */,
 			);
@@ -1153,12 +1157,11 @@
 				INFOPLIST_FILE = SnoozeLane/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Snooze Lane";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSContactsUsageDescription = "Snooze Lane requires access to your contacts to save the app's phone number. This allows you to customize your ringtone settings for calls from Snooze Lane, ensuring that you don't miss important alerts, even when your phone is on Do Not Disturb mode.";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Save the Snoozelane wake-up number to your contacts so you can recognize incoming calls.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "We need your location to accurately alert you when you are approaching your destination, even when you are not using the app.";
 				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "We need your location to accurately alert you when you are approaching your destination, even when you are not using the app.";
 				INFOPLIST_KEY_NSLocationUsageDescription = "We need your location to accurately alert you when you are approaching your destination, even when you are not using the app.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need your location to accurately alert you when you are approaching your destination, even when you are not using the app.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Allow Snooze Lane to use your microphone to talk to the AI Assistant";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1200,12 +1203,11 @@
 				INFOPLIST_FILE = SnoozeLane/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Snooze Lane";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSContactsUsageDescription = "Snooze Lane requires access to your contacts to save the app's phone number. This allows you to customize your ringtone settings for calls from Snooze Lane, ensuring that you don't miss important alerts, even when your phone is on Do Not Disturb mode.";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Save the Snoozelane wake-up number to your contacts so you can recognize incoming calls.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "We need your location to accurately alert you when you are approaching your destination, even when you are not using the app.";
 				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "We need your location to accurately alert you when you are approaching your destination, even when you are not using the app.";
 				INFOPLIST_KEY_NSLocationUsageDescription = "We need your location to accurately alert you when you are approaching your destination, even when you are not using the app.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need your location to accurately alert you when you are approaching your destination, even when you are not using the app.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Allow Snooze Lane to use your microphone to talk to the AI Assistant";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

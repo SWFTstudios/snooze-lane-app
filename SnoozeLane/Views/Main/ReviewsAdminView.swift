@@ -2,7 +2,7 @@ import SwiftUI
 import Firebase
 
 struct ReviewsAdminView: View {
-    @StateObject private var reviewsManager = ReviewsManager()
+    @StateObject private var reviewsManager = ReviewsManager(moderating: true)
     @State private var selectedStatusFilter: Review.ReviewStatus? = nil
     @State private var searchText = ""
     @State private var showingExportSheet = false

@@ -16,6 +16,7 @@ struct Home: View {
   @State private var selectedDestinationForEdit: QuickDestination?
   @State private var showTripLimitModal = false
 
+  @ObservedObject private var ads = AdPrivacy.shared
   @EnvironmentObject var locationViewModel: LocationSearchViewModel
   @EnvironmentObject var tripProgressViewModel: TripProgressViewModel
   @EnvironmentObject var loginViewModel: LoginViewModel
@@ -39,7 +40,7 @@ struct Home: View {
       // Persistent Google Ads Banner and Subscription Status at the Top
       VStack(spacing: 0) {
         // Google AdMob Banner (only show for free users)
-        if subscriptionManager.currentSubscription?.subscriptionType == .free {
+        if ads.ready && mapState.shouldShowSearchBar && subscriptionManager.currentSubscription?.subscriptionType == .free {
           BannerAd(unitID: "ca-app-pub-2382471766301173/6160219590")  // Production ad unit ID
             .frame(maxWidth: .infinity)
             .frame(height: 50)  // Standard banner height
@@ -84,6 +85,11 @@ struct Home: View {
           .buttonStyle(.plain)
         }
         .padding()
+      }
+    }
+    .task(id: subscriptionManager.currentSubscription?.subscriptionType) {
+      if subscriptionManager.currentSubscription?.subscriptionType == .free && !tripProgressViewModel.isStarted {
+        ads.prepare()
       }
     }
     .onReceive(NotificationCenter.default.publisher(for: .defaultAlarmRadiusChanged)) {

@@ -11,15 +11,26 @@ final class QuickDestinationsManager: ObservableObject {
     private var listener: ListenerRegistration?
     private let db: Firestore
     private let userDefaults = UserDefaults.standard
-    private let quickDestinationsKey = "savedQuickDestinations"
+    private var owner: String?
+    private var quickDestinationsKey: String { "savedQuickDestinations." + (owner ?? "signedOut") }
     private let maxDestinations = 4
 
     static let shared = QuickDestinationsManager()
 
     init() {
         db = Firestore.firestore()
-        loadLocalQuickDestinations()
-        syncWithFirebase()
+        _ = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            Task { @MainActor in
+                guard let self else { return }
+                self.listener?.remove()
+                self.owner = user?.uid
+                self.quickDestinations = []
+                if user != nil {
+                    self.loadLocalQuickDestinations()
+                    self.syncWithFirebase()
+                }
+            }
+        }
     }
 
     deinit {
@@ -173,7 +184,7 @@ final class QuickDestinationsManager: ObservableObject {
         // Listen for real-time updates
         listener = db.collection("users").document(userId).collection("quickDestinations")
             .addSnapshotListener { [weak self] snapshot, error in
-                guard let self = self, let snapshot = snapshot else {
+                guard let self = self, self.owner == userId, let snapshot = snapshot else {
                     print(
                         "Error fetching quick destinations: \(error?.localizedDescription ?? "Unknown error")"
                     )

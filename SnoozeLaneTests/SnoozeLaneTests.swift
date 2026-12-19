@@ -45,4 +45,19 @@ final class SnoozeLaneTests: XCTestCase {
         alarm = ArrivalAlarm(radius: 1200)
         XCTAssertTrue(alarm.receive(distance: 1150))
     }
+
+    func testRestoredSessionUsesOriginalIdentifier() {
+        let id = UUID()
+        var restored = ArrivalAlarm(radius: 500, id: id)
+        XCTAssertTrue(restored.enter(regionID: id.uuidString))
+        XCTAssertFalse(restored.receive(distance: 0))
+    }
+
+    func testAccuracyAndTimestampBoundaries() {
+        let alarm = ArrivalAlarm(radius: 5000)
+        XCTAssertTrue(alarm.accepts(accuracy: 100, age: 15))
+        XCTAssertTrue(alarm.accepts(accuracy: 0, age: -2))
+        XCTAssertFalse(alarm.accepts(accuracy: 101, age: 1))
+        XCTAssertFalse(alarm.accepts(accuracy: .nan, age: 0))
+    }
 }

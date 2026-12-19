@@ -48,8 +48,7 @@ final class LocationManager: NSObject, ObservableObject {
     authorizationStatus = locationManager.authorizationStatus
     locationAccuracy = locationManager.accuracyAuthorization
 
-    // Request authorization
-    locationManager.requestWhenInUseAuthorization()
+
   }
 
   // MARK: - Authorization
@@ -63,6 +62,10 @@ final class LocationManager: NSObject, ObservableObject {
 
   // MARK: - Location Updates
   func startUpdatingLocation() {
+    if locationManager.authorizationStatus == .notDetermined {
+      locationManager.requestWhenInUseAuthorization()
+      return
+    }
     locationManager.startUpdatingLocation()
   }
 

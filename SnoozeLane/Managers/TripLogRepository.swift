@@ -217,7 +217,7 @@ final class TripLogRepository {
             systemVersion: UIDevice.current.systemVersion,
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
                 ?? "Unknown",
-            identifier: UIDevice.current.identifierForVendor?.uuidString ?? "Unknown"
+            identifier: "Not collected"
         )
     }
 }

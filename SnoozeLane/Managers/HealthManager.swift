@@ -524,47 +524,8 @@ class HealthManager: ObservableObject {
         healthStore.execute(query)
     }
 
-    // MARK: - Health Data Writing
+    // MARK: - Health Dashboard
 
-    func writeTripToHealth(_ trip: Trip) {
-        guard isHealthKitAvailable else {
-            print("❌ HealthKit not available, cannot write trip")
-            return
-        }
-
-        let startDate = trip.startTime
-        let endDate = trip.endTime
-
-        let workout = HKWorkout(
-            activityType: .other,
-            start: startDate,
-            end: endDate,
-            duration: trip.duration,
-            totalEnergyBurned: nil,
-            totalDistance: HKQuantity(unit: HKUnit.meter(), doubleValue: trip.distance),
-            metadata: [
-                "trip_id": trip.id.uuidString,
-                "origin": trip.origin.name ?? "Unknown",
-                "destination": trip.destination.name ?? "Unknown",
-                "transportation_mode": trip.transportationMode,
-                "call_made": trip.callMade,
-            ]
-        )
-
-        healthStore.save(workout) { success, error in
-            DispatchQueue.main.async {
-                if let error = error {
-                    print("❌ Error saving trip to Health: \(error)")
-                } else {
-                    print("✅ Trip saved to Health successfully")
-                }
-            }
-        }
-    }
-    
-    // MARK: - Dashboard Data Fetching
-    
-    /// Fetches combined dashboard data for a time range
     func fetchDashboardData(for timeRange: DashboardTimeRange, tripData: [TripLogData] = [], completion: @escaping ([DashboardDayData]) -> Void) {
         let calendar = Calendar.current
         let endDate = Date()

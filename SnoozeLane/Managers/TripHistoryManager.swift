@@ -30,10 +30,10 @@ class TripHistoryManager: ObservableObject {
 
     private let healthManager = HealthManager()
     private let storageManager = TripLogStorageManager.shared
-    private let tripsKey = "tripHistory"
+    private var account: String?
+    private var tripsKey: String { "tripHistory." + (account ?? "signedOut") }
 
     private init() {
-        loadTrips()
         setupAuthListener()
         checkHealthKitPermission()
     }
@@ -42,16 +42,15 @@ class TripHistoryManager: ObservableObject {
 
     private func setupAuthListener() {
         Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            if let user = user {
-                print("👤 User authenticated, syncing trip logs: \(user.uid)")
-                Task {
-                    await self?.syncWithCloud()
-                }
-            } else {
-                print("👤 User signed out, clearing cloud trips")
-                Task { @MainActor in
-                    self?.cloudTrips = []
-                }
+            guard let self else { return }
+            self.trips = []
+            self.cloudTrips = []
+            self.allCloudTrips = []
+            self.resetPagination()
+            self.account = user?.uid
+            if user != nil {
+                self.loadTrips()
+                Task { await self.syncWithCloud() }
             }
         }
     }
@@ -59,15 +58,15 @@ class TripHistoryManager: ObservableObject {
     // MARK: - Trip Management
 
     func addTrip(_ trip: Trip) {
+        guard let uid = Auth.auth().currentUser?.uid else { return }
+        if account != uid { account = uid; trips = []; loadTrips() }
         trips.append(trip)
         saveTrips()
-
-        // Write trip to HealthKit
-        healthManager.writeTripToHealth(trip)
 
         // Upload to Firebase Storage if user is authenticated
         if Auth.auth().currentUser != nil {
             Task {
+                guard Auth.auth().currentUser?.uid == uid else { return }
                 await uploadTripToCloud(trip)
             }
         }
@@ -88,6 +87,7 @@ class TripHistoryManager: ObservableObject {
 
     /// Sync local trips with cloud storage (with pagination and duplicate removal)
     func syncWithCloud() async {
+        guard let account, account == Auth.auth().currentUser?.uid else { return }
         if FeatureFlags.shared.tripLogsDataSource == .firestore {
             await syncWithFirestore()
             return
@@ -105,6 +105,7 @@ class TripHistoryManager: ObservableObject {
             let downloadedTrips = await storageManager.downloadRecentTripLogs(limit: 50)
             print("📥 Downloaded \(downloadedTrips.count) recent trip logs from cloud")
 
+            guard account == Auth.auth().currentUser?.uid else { return }
             // Remove duplicates based on trip ID
             var uniqueTrips: [TripLogData] = []
             var seenIds = Set<String>()
@@ -135,12 +136,13 @@ class TripHistoryManager: ObservableObject {
 
             if !missingTrips.isEmpty {
                 print("📤 Uploading \(missingTrips.count) missing trips to cloud...")
-                let (successCount, failureCount) = await storageManager.uploadTripLogs(missingTrips)
+                let (successCount, failureCount) = await storageManager.uploadTripLogs(missingTrips, owner: account)
                 print("📊 Uploaded \(successCount) missing trips, \(failureCount) failed")
             }
 
             // Cache all trips and load first page
             await MainActor.run {
+                guard account == Auth.auth().currentUser?.uid else { return }
                 self.allCloudTrips = uniqueTrips
                 self.currentPage = 0
                 self.cloudTrips = Array(uniqueTrips.prefix(pageSize))
@@ -163,7 +165,7 @@ class TripHistoryManager: ObservableObject {
 
     /// Sync via Firestore repository
     private func syncWithFirestore() async {
-        guard Auth.auth().currentUser != nil else {
+        guard let uid = Auth.auth().currentUser?.uid else {
             await MainActor.run {
                 syncErrorMessage = "User not authenticated."
             }
@@ -195,6 +197,7 @@ class TripHistoryManager: ObservableObject {
             let elapsed = Date().timeIntervalSince(start)
 
             await MainActor.run {
+                guard uid == Auth.auth().currentUser?.uid else { return }
                 self.allCloudTrips = result.trips
                 self.cloudTrips = result.trips
                 self.hasMoreTrips = result.lastDocument != nil
