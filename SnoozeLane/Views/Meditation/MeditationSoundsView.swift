@@ -16,7 +16,7 @@ struct MeditationSoundsView: View {
     ]
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 // Background
                 OpalBackgroundView(showGlow: audioManager.isPlaying, glowColor: Color("GlowOrange"))
@@ -45,17 +45,17 @@ struct MeditationSoundsView: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white.opacity(0.7))
                             .frame(width: 32, height: 32)
-                            .background(Color.white.opacity(0.1))
+                            .background(Color.laneSurface)
                             .clipShape(Circle())
                     }
                 }
                 
                 ToolbarItem(placement: .principal) {
                     Text("Meditation")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundColor(.white)
                 }
                 
@@ -65,16 +65,16 @@ struct MeditationSoundsView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "timer")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(.subheadline.weight(.medium))
                             if audioManager.sleepTimer != .off {
                                 Text(audioManager.formattedRemainingTime)
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(.caption.weight(.medium))
                             }
                         }
                         .foregroundColor(audioManager.sleepTimer != .off ? Color("GlowOrange") : .white.opacity(0.7))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.1))
+                        .background(Color.laneSurface)
                         .clipShape(Capsule())
                     }
                 }
@@ -96,11 +96,11 @@ struct MeditationSoundsView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(greetingText)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundColor(.white.opacity(0.6))
                     
-                    Text("Relaxing Sounds")
-                        .font(.system(size: 28, weight: .bold))
+                    Text("Sound library")
+                        .font(.title.weight(.bold))
                         .foregroundColor(.white)
                 }
                 
@@ -205,7 +205,7 @@ struct MeditationSoundsView: View {
                     
                     // Sound name
                     Text(sound.name)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.headline.weight(.semibold))
                         .foregroundColor(.white)
                     
                     // Controls
@@ -251,7 +251,7 @@ struct MeditationSoundsView: View {
                             Image(systemName: "timer")
                                 .font(.system(size: 12))
                             Text("Sleep timer: \(audioManager.formattedRemainingTime)")
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.footnote.weight(.medium))
                         }
                         .foregroundColor(Color("GlowOrange"))
                         .padding(.horizontal, 12)
@@ -359,10 +359,10 @@ struct VolumeSlider: View {
                 }
             }) {
                 Image(systemName: volumeIcon)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.callout.weight(.medium))
                     .foregroundColor(.white.opacity(0.7))
                     .frame(width: 36, height: 36)
-                    .background(Color.white.opacity(0.1))
+                    .background(Color.laneSurface)
                     .clipShape(Circle())
             }
         }

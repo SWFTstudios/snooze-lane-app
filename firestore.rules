@@ -1,45 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Users can read and write their own user document
-    match /Users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-      
-      // Users can read and write their own subscription
-      match /Subscription/{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-      
-      // Users can read and write their own quick destinations
-      match /quickDestinations/{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-      
-      // Users can read and write their own trip history
-      match /Trips/{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function admin() { return request.auth != null && request.auth.token.admin == true; }
+    match /Users/{uid} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && request.resource.data.get('CallCount', 0) == 0;
+      allow update: if owner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['CallCount']);
+      match /Subscription/current { allow read: if owner(uid); }
+      match /Trips/{id} { allow read, write: if owner(uid); }
+      match /quickDestinations/{id} { allow read, write: if owner(uid); }
+      match /wakeCalls/{id} { allow get: if owner(uid); }
     }
-    
-    // Premium Access Codes - Admin only collection
-    match /PremiumAccessCodes/{codeId} {
-      // Allow admins to create access codes
-      allow create: if request.auth != null && 
-        request.auth.uid in ['dqfgsDelCcdJFOkPqYKLC34Meca2']; // Your admin UID
-      
-      // Allow admins to read all access codes
-      allow read: if request.auth != null && 
-        request.auth.uid in ['dqfgsDelCcdJFOkPqYKLC34Meca2']; // Your admin UID
-      
-      // Allow users to validate access codes (read only)
-      allow read: if request.auth != null;
-      // Allow authenticated users to mark a code as used when redeeming (only if unused)
-      allow update: if request.auth != null && resource.data.isUsed == false;
+    match /users/{uid}/{kind}/{id} {
+      allow read, write: if owner(uid) && kind in ['favorites','quickDestinations'];
     }
-    
-    // Allow read access to public collections (if any)
-    match /{document=**} {
-      allow read: if request.auth != null;
+    match /Reviews/{id} {
+      allow create: if owner(request.resource.data.userId) && request.resource.data.status == 'pending'
+        && request.resource.data.rating in [1,2,3,4,5];
+      allow read, update, delete: if admin();
     }
+    match /PremiumAccessCodes/{id} { allow read: if admin(); }
   }
 }

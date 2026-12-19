@@ -29,7 +29,7 @@ struct TimeRangePillSelector: View {
                         onSelectionChanged?(range)
                     } label: {
                         Text(range.title)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundColor(selectedRange == range ? .black : .white.opacity(0.7))
                             .padding(.horizontal, 20)
                             .padding(.vertical, 10)
@@ -75,7 +75,7 @@ struct SegmentedPillSelector: View {
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: range.icon)
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.callout.weight(.medium))
                         
                         Text(range.title)
                             .font(.system(size: 11, weight: .medium))
@@ -152,10 +152,10 @@ struct NavigationTimeSelector: View {
                 }
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundColor(.white.opacity(0.7))
                     .frame(width: 32, height: 32)
-                    .background(Color.white.opacity(0.1))
+                    .background(Color.laneSurface)
                     .clipShape(Circle())
             }
             
@@ -164,7 +164,7 @@ struct NavigationTimeSelector: View {
             // Center display
             VStack(spacing: 2) {
                 Text(displayText)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundColor(.white)
                 
                 Text(selectedRange.title)
@@ -181,17 +181,17 @@ struct NavigationTimeSelector: View {
                 }
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundColor(.white.opacity(0.7))
                     .frame(width: 32, height: 32)
-                    .background(Color.white.opacity(0.1))
+                    .background(Color.laneSurface)
                     .clipShape(Circle())
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.white.opacity(0.06))
         )
     }

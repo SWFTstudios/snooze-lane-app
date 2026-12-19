@@ -365,7 +365,7 @@ class LoginViewModel: ObservableObject {
     }
 
     func getDetectedCountryCode() -> String {
-        let regionCode = Locale.current.regionCode ?? ""
+        let regionCode = Locale.current.region?.identifier ?? ""
         return countries[regionCode] ?? "1"  // Default to US (+1)
     }
 
@@ -380,6 +380,12 @@ class LoginViewModel: ObservableObject {
     // sending Code To User....
 
     func sendCode() {
+        guard !loading else { return }
+        guard isPhoneNumberValid, getCountryCode().count + phNo.count <= 15 else {
+            errorMsg = "Enter a valid phone number without the country code."
+            error = true
+            return
+        }
         loading = true
 
         // Production-ready phone authentication for all devices
@@ -480,7 +486,6 @@ class LoginViewModel: ObservableObject {
 
                     let userData: [String: Any] = [
                         "phoneNumber": phoneNumber,
-                        "CallCount": 0,
                         "lastLogin": Date(),
                         "deviceInfo": UIDevice.current.model,
                         "appVersion": Bundle.main.infoDictionary?["CFBundleShortVersionString"]

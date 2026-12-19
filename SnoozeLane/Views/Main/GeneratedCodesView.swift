@@ -10,27 +10,13 @@ struct GeneratedCodesView: View {
     @State private var errorMessage = ""
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 OpalBackgroundView()
                 
                 VStack(spacing: 20) {
                     // Header
-                    VStack(spacing: 16) {
-                        Image(systemName: "list.bullet.rectangle")
-                            .font(.system(size: 60))
-                            .foregroundColor(.blue)
-                        
-                        Text("Generated Access Codes")
-                            .font(.title)
-                            .fontWeight(.bold)
-                            .foregroundColor(.white)
-                        
-                        Text("View and manage all generated premium access codes")
-                            .font(.subheadline)
-                            .foregroundColor(.white.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                    }
+                    LaneHeader(symbol: "ticket", title: "Access codes", detail: "Review and manage your premium access codes.")
                     .padding(.top)
                     
                     if isLoading {
@@ -217,7 +203,7 @@ struct CodeCardView: View {
             .font(.caption)
         }
         .padding()
-        .background(Color.white.opacity(0.1))
+        .background(Color.laneSurface)
         .cornerRadius(12)
         .overlay(
             RoundedRectangle(cornerRadius: 12)

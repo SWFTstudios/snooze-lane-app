@@ -11,6 +11,7 @@ struct ContentView: View {
     
     @AppStorage("hasCompletedWalkthrough") var hasCompletedWalkthrough: Bool = false
     @EnvironmentObject var locationManager: LocationManager
+    @EnvironmentObject var trip: TripProgressViewModel
     @EnvironmentObject var loginViewModel: LoginViewModel
     
     var body: some View {
@@ -18,7 +19,7 @@ struct ContentView: View {
         Group {
             if !loginViewModel.status {
                 // User is not logged in
-                NavigationView {
+                NavigationStack {
                     Login()
                         .navigationBarHidden(true)
                         .navigationBarBackButtonHidden(true)
@@ -33,6 +34,13 @@ struct ContentView: View {
                     
             }
         }
+        .onChange(of: loginViewModel.status) { _, signedIn in
+            if !signedIn && trip.isStarted { trip.stopTrip() }
+        }
+        .onAppear { trip.restoreIfNeeded() }
+        .fontDesign(.rounded)
+        .tint(.laneAccent)
+        .preferredColorScheme(.dark)
         .environmentObject(locationManager)
     }
 }

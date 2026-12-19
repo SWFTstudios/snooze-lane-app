@@ -23,27 +23,11 @@ struct HealthKitAuthorizationView: View {
     }
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
             VStack(spacing: 24) {
                 // Header
-                VStack(spacing: 16) {
-                    Image(systemName: "heart.text.square")
-                        .font(.system(size: 60))
-                        .foregroundColor(.red)
-
-                    Text("Enable Health Data")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-
-                    Text(
-                            "SnoozeLane uses your sleep data to provide personalized insights and track your rest patterns."
-                    )
-                    .font(.body)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-                }
+                LaneHeader(symbol: "heart.text.square", title: "Sleep insights", detail: "Allow access to sleep data to see how your rest lines up with your trips.")
                     .padding(.top, 20)
 
                     // Benefits - focused on sleep

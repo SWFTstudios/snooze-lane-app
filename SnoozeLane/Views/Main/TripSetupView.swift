@@ -44,7 +44,7 @@ struct TripSetupView: View {
                         Spacer()
 
                         Text(locationViewModel.pickUpTime ?? "")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white).opacity(0.6)
                     }
                     .padding(.bottom, 10)
@@ -52,7 +52,7 @@ struct TripSetupView: View {
                     HStack {
                         if let location = locationViewModel.selectedSnoozeLaneLocation {
                             Text(location.title ?? "Selected location")
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(.callout.weight(.semibold))
                                 .foregroundColor(.white)
                         } else {
                             Text("No location selected")
@@ -63,7 +63,7 @@ struct TripSetupView: View {
                         Spacer()
 
                         Text(locationViewModel.dropOffTime ?? "")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white).opacity(0.6)
                     }
                 }
@@ -74,7 +74,7 @@ struct TripSetupView: View {
             Divider()
 
             HStack {
-                Text("ESTIMATED REST TIME")
+                Text("Estimated rest time")
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundColor(.white)
@@ -138,10 +138,10 @@ struct TripSetupView: View {
                 }) {
                     Text("BACK")
                         .fontWeight(.bold)
-                        .frame(width: UIScreen.main.bounds.width / 2.2, height: 50)
+                        .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Color("2"))
                         .cornerRadius(10)
-                        .foregroundColor(Color(red: 0.03, green: 0.04, blue: 0.06)).opacity(0.8)
+                        .foregroundColor(Color.laneInk).opacity(0.8)
                 }
 
                 Spacer()
@@ -149,9 +149,9 @@ struct TripSetupView: View {
                 Button(action: {
                     checkTripLimitAndStartTrip()
                 }) {
-                    Text("CONFIRM TRIP")
+                    Text("Start trip")
                         .fontWeight(.bold)
-                        .frame(width: UIScreen.main.bounds.width / 2, height: 50)
+                        .frame(maxWidth: .infinity, minHeight: 50)
                         .background(
                             LinearGradient(
                                 gradient: Gradient(colors: [
@@ -236,14 +236,14 @@ struct TripSetupView: View {
     }
 
     private func startTrip() {
-        if let destinationLocation = locationViewModel.selectedSnoozeLaneLocation {
-            let destination = CLLocation(
+        guard let destinationLocation = locationViewModel.selectedSnoozeLaneLocation else { return }
+        let destination = CLLocation(
                 latitude: destinationLocation.coordinate.latitude,
                 longitude: destinationLocation.coordinate.longitude)
-            progressViewModel.setDestination(destination)
-        }
+        progressViewModel.setDestination(destination)
 
-        progressViewModel.startTrip()
+        progressViewModel.alarmDistanceThreshold = alarmDistance
+        guard progressViewModel.startTrip() else { return }
         self.locationViewModel.showProgressView = true
         mapState = .tripInProgress
     }

@@ -24,7 +24,7 @@ struct SleepDashboardView: View {
     @State private var animateCards = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 // Background gradient
                 backgroundGradient
@@ -66,17 +66,17 @@ struct SleepDashboardView: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white.opacity(0.7))
                             .frame(width: 32, height: 32)
-                            .background(Color.white.opacity(0.1))
+                            .background(Color.laneSurface)
                             .clipShape(Circle())
                     }
                 }
 
                 ToolbarItem(placement: .principal) {
                     Text("Sleep Analytics")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundColor(.white)
                 }
 
@@ -123,16 +123,7 @@ struct SleepDashboardView: View {
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        LinearGradient(
-            colors: [
-                Color(red: 0.08, green: 0.09, blue: 0.12),
-                Color(red: 0.05, green: 0.06, blue: 0.09),
-                Color(red: 0.03, green: 0.04, blue: 0.06),
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        .ignoresSafeArea()
+        OpalBackgroundView(showGlow: true, glowColor: .laneMint)
     }
 
     // MARK: - Header Section
@@ -142,11 +133,11 @@ struct SleepDashboardView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(greetingText)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundColor(.white.opacity(0.6))
 
-                    Text("Your Sleep Summary")
-                        .font(.system(size: 28, weight: .bold))
+                    Text("Sleep overview")
+                        .font(.title.weight(.bold))
                         .foregroundColor(.white)
                 }
 
@@ -192,14 +183,14 @@ struct SleepDashboardView: View {
                     systemName: (healthManager.isAuthorized && preferencesManager.healthKitEnabled)
                         ? "heart.fill" : "heart"
                 )
-                .font(.system(size: 14, weight: .medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundColor(
                     (healthManager.isAuthorized && preferencesManager.healthKitEnabled)
                         ? .green : .orange)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Color.white.opacity(0.1))
+            .background(Color.laneSurface)
             .clipShape(Capsule())
         }
     }
@@ -230,7 +221,7 @@ struct SleepDashboardView: View {
             }
 
             Text("Loading sleep data...")
-                .font(.system(size: 14, weight: .medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundColor(.white.opacity(0.6))
         }
         .frame(maxWidth: .infinity)
@@ -299,7 +290,7 @@ struct SleepDashboardView: View {
                         preferencesManager.healthKitEnabled
                             ? "Enable Health Data" : "Go to Settings")
                 }
-                .font(.system(size: 16, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
@@ -352,7 +343,7 @@ struct SleepDashboardView: View {
 
             VStack(spacing: 8) {
                 Text("No Sleep Data Yet")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.title3.weight(.bold))
                     .foregroundColor(.white)
 
                 Text(
@@ -512,7 +503,7 @@ struct SleepDashboardView: View {
                         .foregroundColor(.white)
 
                     Text("Day Streak")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundColor(.white.opacity(0.7))
                 }
 
@@ -531,7 +522,7 @@ struct SleepDashboardView: View {
                         .foregroundColor(.white.opacity(0.5))
 
                     Text("\(lifetimeStats.longestStreak)")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.headline.weight(.bold))
                         .foregroundColor(.orange)
                 }
             }
@@ -559,7 +550,7 @@ struct SleepDashboardView: View {
     private var insightsSection: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Insights")
-                .font(.system(size: 18, weight: .semibold))
+                .font(.headline.weight(.semibold))
                 .foregroundColor(.white)
 
             VStack(spacing: 12) {
@@ -703,13 +694,13 @@ private struct InsightRow: View {
                     .frame(width: 36, height: 36)
 
                 Image(systemName: icon)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.callout.weight(.medium))
                     .foregroundColor(iconColor)
             }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundColor(.white)
 
                 Text(description)

@@ -11,15 +11,27 @@ final class QuickDestinationsManager: ObservableObject {
     private var listener: ListenerRegistration?
     private let db: Firestore
     private let userDefaults = UserDefaults.standard
-    private let quickDestinationsKey = "savedQuickDestinations"
+    private var owner: String?
+    private var quickDestinationsKey: String { "savedQuickDestinations." + (owner ?? "signedOut") }
     private let maxDestinations = 4
 
     static let shared = QuickDestinationsManager()
 
     init() {
         db = Firestore.firestore()
-        loadLocalQuickDestinations()
-        syncWithFirebase()
+        _ = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            Task { @MainActor in
+                guard let self else { return }
+                self.listener?.remove()
+                guard Auth.auth().currentUser?.uid == user?.uid else { return }
+                self.owner = user?.uid
+                self.quickDestinations = []
+                if user != nil {
+                    self.loadLocalQuickDestinations()
+                    self.syncWithFirebase()
+                }
+            }
+        }
     }
 
     deinit {
@@ -29,6 +41,7 @@ final class QuickDestinationsManager: ObservableObject {
     // MARK: - Public Methods
 
     func addQuickDestination(_ destination: QuickDestination) async throws {
+        guard let owner, owner == Auth.auth().currentUser?.uid else { throw QuickDestinationError.firebaseError }
         guard quickDestinations.count < maxDestinations else {
             throw QuickDestinationError.maxDestinationsReached
         }
@@ -46,6 +59,7 @@ final class QuickDestinationsManager: ObservableObject {
     }
 
     func updateQuickDestination(_ destination: QuickDestination) async throws {
+        guard let owner, owner == Auth.auth().currentUser?.uid else { throw QuickDestinationError.firebaseError }
         // Update in local array
         if let index = quickDestinations.firstIndex(where: { $0.id == destination.id }) {
             quickDestinations[index] = destination
@@ -61,6 +75,7 @@ final class QuickDestinationsManager: ObservableObject {
     }
 
     func deleteQuickDestination(_ destination: QuickDestination) async throws {
+        guard let owner, owner == Auth.auth().currentUser?.uid else { throw QuickDestinationError.firebaseError }
         // Remove from local array
         quickDestinations.removeAll { $0.id == destination.id }
 
@@ -85,79 +100,29 @@ final class QuickDestinationsManager: ObservableObject {
         return quickDestinations.count >= maxDestinations
     }
 
-    func initializeDefaultDestinations() {
-        // Only initialize if no destinations exist
-        if quickDestinations.isEmpty {
-            createDefaultDestinations()
-        }
-    }
-
     func reorderDestinations(_ destinations: [QuickDestination]) {
+        guard let owner, owner == Auth.auth().currentUser?.uid,
+              Set(destinations.map(\.id)) == Set(quickDestinations.map(\.id)) else { return }
         quickDestinations = destinations
         saveLocalQuickDestinations()
 
-        // Update Firebase if user is logged in
-        if let userId = Auth.auth().currentUser?.uid {
-            Task {
-                try await syncAllToFirebase(userId)
-            }
+        let batch = db.batch()
+        let collection = db.collection("users").document(owner).collection("quickDestinations")
+        for (index, stop) in destinations.enumerated() {
+            batch.updateData(["position":index], forDocument:collection.document(stop.id))
+        }
+        batch.commit { [weak self] error in
+            if error != nil { Task { @MainActor in self?.syncNow() } }
         }
     }
 
     // MARK: - Private Methods
-
-    private func createDefaultDestinations() {
-        let defaultDestinations = [
-            QuickDestination(
-                title: "Home",
-                subtitle: "123 Main St",
-                latitude: 37.7749,
-                longitude: -122.4194,
-                icon: "house.fill",
-                colorHex: "#007AFF",
-                category: .home
-            ),
-            QuickDestination(
-                title: "Work",
-                subtitle: "456 Office Rd",
-                latitude: 37.7849,
-                longitude: -122.4094,
-                icon: "briefcase.fill",
-                colorHex: "#34C759",
-                category: .work
-            ),
-            QuickDestination(
-                title: "Gym",
-                subtitle: "Fitness Center",
-                latitude: 37.7649,
-                longitude: -122.4294,
-                icon: "dumbbell.fill",
-                colorHex: "#AF52DE",
-                category: .gym
-            ),
-            QuickDestination(
-                title: "Grocery Store",
-                subtitle: "Supermarket",
-                latitude: 37.7549,
-                longitude: -122.4394,
-                icon: "cart.fill",
-                colorHex: "#FF9500",
-                category: .grocery
-            ),
-        ]
-
-        quickDestinations = defaultDestinations
-        saveLocalQuickDestinations()
-    }
 
     private func loadLocalQuickDestinations() {
         if let data = userDefaults.data(forKey: quickDestinationsKey),
             let decoded = try? JSONDecoder().decode([QuickDestination].self, from: data)
         {
             quickDestinations = decoded
-        } else {
-            // Initialize with default destinations if none exist
-            initializeDefaultDestinations()
         }
     }
 
@@ -167,13 +132,19 @@ final class QuickDestinationsManager: ObservableObject {
         }
     }
 
+    private nonisolated static func precedes(_ left: QueryDocumentSnapshot, _ right: QueryDocumentSnapshot) -> Bool {
+        let a = left.data()["position"] as? Int ?? Int.max
+        let b = right.data()["position"] as? Int ?? Int.max
+        return a == b ? left.documentID < right.documentID : a < b
+    }
+
     private func syncWithFirebase() {
         guard let userId = Auth.auth().currentUser?.uid else { return }
 
         // Listen for real-time updates
         listener = db.collection("users").document(userId).collection("quickDestinations")
             .addSnapshotListener { [weak self] snapshot, error in
-                guard let self = self, let snapshot = snapshot else {
+                guard let self = self, self.owner == userId, let snapshot = snapshot else {
                     print(
                         "Error fetching quick destinations: \(error?.localizedDescription ?? "Unknown error")"
                     )
@@ -182,7 +153,7 @@ final class QuickDestinationsManager: ObservableObject {
 
                 // Update local quick destinations from Firebase
                 var newQuickDestinations: [QuickDestination] = []
-                for document in snapshot.documents {
+                for document in snapshot.documents.sorted(by: Self.precedes) {
                     let data = document.data()
                     if let destination = self.quickDestinationFromFirebaseData(
                         data, id: document.documentID)
@@ -191,8 +162,8 @@ final class QuickDestinationsManager: ObservableObject {
                     }
                 }
 
-                // Only update if we have destinations from Firebase
-                if !newQuickDestinations.isEmpty {
+                // A confirmed empty server result also clears stops deleted on another device.
+                if !snapshot.metadata.isFromCache || !newQuickDestinations.isEmpty {
                     self.quickDestinations = newQuickDestinations
                     self.saveLocalQuickDestinations()
                     self.lastSyncDate = Date()
@@ -217,15 +188,15 @@ final class QuickDestinationsManager: ObservableObject {
             let snapshot = try await db.collection("users").document(userId).collection("quickDestinations").getDocuments()
             
             var newQuickDestinations: [QuickDestination] = []
-            for document in snapshot.documents {
+            for document in snapshot.documents.sorted(by: Self.precedes) {
                 let data = document.data()
                 if let destination = quickDestinationFromFirebaseData(data, id: document.documentID) {
                     newQuickDestinations.append(destination)
                 }
             }
             
-            // Update local destinations
-            if !newQuickDestinations.isEmpty {
+            guard owner == userId, Auth.auth().currentUser?.uid == userId else { return }
+            if !snapshot.metadata.isFromCache || !newQuickDestinations.isEmpty {
                 quickDestinations = newQuickDestinations
                 saveLocalQuickDestinations()
             }
@@ -269,6 +240,7 @@ final class QuickDestinationsManager: ObservableObject {
         try await db.collection("users").document(userId).collection("quickDestinations")
             .document(destination.id).setData([
                 "title": destination.title,
+                "position": quickDestinations.firstIndex(where: { $0.id == destination.id }) ?? 0,
                 "subtitle": destination.subtitle,
                 "latitude": destination.latitude,
                 "longitude": destination.longitude,
@@ -285,22 +257,6 @@ final class QuickDestinationsManager: ObservableObject {
             .document(destinationId).delete()
     }
 
-    private func syncAllToFirebase(_ userId: String) async throws {
-        // Remove all existing documents
-        let snapshot = try await db.collection("users").document(userId).collection(
-            "quickDestinations"
-        ).getDocuments()
-        for document in snapshot.documents {
-            try await document.reference.delete()
-        }
-
-        // Add all current destinations
-        for destination in quickDestinations {
-            try await saveQuickDestinationToFirebase(destination, userId: userId)
-        }
-        
-        lastSyncDate = Date()
-    }
 }
 
 // MARK: - Errors

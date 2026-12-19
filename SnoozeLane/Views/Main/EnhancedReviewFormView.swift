@@ -13,29 +13,14 @@ struct EnhancedReviewFormView: View {
     @State private var showErrorAlert = false
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 24) {
                 // Header
-                VStack(spacing: 16) {
-                    Image(systemName: "star.fill")
-                        .font(.system(size: 50))
-                        .foregroundColor(.yellow)
-                    
-                    Text("Write a Review")
-                        .font(.title)
-                        .fontWeight(.bold)
-                        .foregroundColor(.white)
-                    
-                    Text("Share your thoughts about SnoozeLane. Your feedback helps us improve!")
-                        .font(.body)
-                        .foregroundColor(.white.opacity(0.8))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
-                }
+                LaneHeader(symbol: "star.bubble", title: "How was your trip?", detail: "Rate your experience and tell us what we could improve.")
                 
                 // Rating Selection
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Your Rating")
+                    Text("Your rating")
                         .font(.headline)
                         .foregroundColor(.white)
                         .padding(.horizontal)

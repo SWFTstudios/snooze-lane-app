@@ -59,7 +59,8 @@ class LocationSearchViewModel: NSObject, ObservableObject {
 
     private func setupLocationManager() {
         self.locationManager.locationSearchViewModel = self
-        self.locationManager.objectWillChange.sink { [weak self] _ in
+        locationManager.$location.compactMap { $0 }.sink { [weak self] fix in
+            self?.currentLocation = fix
             self?.locationUpdated()
         }.store(in: &cancellables)
     }
@@ -75,7 +76,7 @@ class LocationSearchViewModel: NSObject, ObservableObject {
 
     // MARK: - Search Management
 
-    var queryFragment: String = "" {
+    @Published var queryFragment: String = "" {
         didSet {
             print("🔍 QUERY FRAGMENT CHANGED: '\(queryFragment)'")
             searchCompleter.queryFragment = queryFragment
@@ -108,7 +109,7 @@ class LocationSearchViewModel: NSObject, ObservableObject {
     }
 
     func locationUpdated() {
-        guard let currentLocation = locationManager.location,
+        guard let currentLocation,
             let destination = selectedSnoozeLaneLocation
         else { return }
 
@@ -121,19 +122,7 @@ class LocationSearchViewModel: NSObject, ObservableObject {
             print("Calculated distance: \(formattedDistance)")
         #endif
 
-        // Notify TripProgressViewModel of distance update
-        NotificationCenter.default.post(
-            name: .distanceUpdated,
-            object: distanceInMeters
-        )
-
         fetchEstimatedRestTime(from: currentLocation.coordinate, to: destinationLocation.coordinate)
-
-        if let destinationRoute = destinationRoute {
-            locationManager.location = CLLocation(
-                latitude: destinationRoute.polyline.coordinate.latitude,
-                longitude: destinationRoute.polyline.coordinate.longitude)
-        }
     }
 
     private func updateCompleterRegion() {
@@ -270,27 +259,6 @@ class LocationSearchViewModel: NSObject, ObservableObject {
                 )
                 print("   ✅ addDestinationAnnotation notification posted")
 
-                // Persist the selected location so the map can read it
-                print("🧭 Setting selectedSnoozeLaneLocation before posting notifications")
-                self.selectedSnoozeLaneLocation = SnoozeLaneLocation(
-                    title: localSearch.title,
-                    subtitle: localSearch.subtitle,
-                    coordinate: storedCoordinate,
-                    placemark: MKPlacemark(coordinate: storedCoordinate)
-                )
-
-                // Post notification to update overlays (circle and polyline)
-                print("   📍 Posting updateCircle notification...")
-                NotificationCenter.default.post(
-                    name: .updateCircle,
-                    object: nil,
-                    userInfo: [
-                        "coordinate": storedCoordinate,
-                        "radius": 500.0,  // Default radius, can be adjusted
-                    ]
-                )
-                print("   ✅ updateCircle notification posted")
-
                 // Post notification to fit map to show both user and destination
                 print("   📍 Posting fitMapToUserAndDestination notification...")
                 NotificationCenter.default.post(
@@ -414,18 +382,6 @@ class LocationSearchViewModel: NSObject, ObservableObject {
                     ]
                 )
                 print("   ✅ addDestinationAnnotation notification posted")
-
-                // Post notification to update overlays (circle and polyline)
-                print("   📍 Posting updateCircle notification...")
-                NotificationCenter.default.post(
-                    name: .updateCircle,
-                    object: nil,
-                    userInfo: [
-                        "coordinate": coordinate,
-                        "radius": 500.0,  // Default radius, can be adjusted
-                    ]
-                )
-                print("   ✅ updateCircle notification posted")
 
                 // Post notification to fit map to show both user and destination
                 print("   📍 Posting fitMapToUserAndDestination notification...")

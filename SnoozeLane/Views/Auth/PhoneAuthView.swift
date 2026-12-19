@@ -15,27 +15,19 @@ struct PhoneAuthView: View {
     @State private var verificationCode = ""
 
     var body: some View {
-        VStack {
-            TextField("Enter phone number", text: $phoneNumber)
-                .textFieldStyle(RoundedBorderTextFieldStyle())
-                .padding()
-
-            Button("Send Verification Code") {
-                sendVerificationCode()
-            }
-            .padding()
-
+        VStack(spacing: 18) {
+            Text("Phone sign-in").font(.title.bold())
+            TextField("Phone number with country code", text: $phoneNumber)
+                .textContentType(.telephoneNumber).keyboardType(.phonePad).opalCard()
+            Button("Send verification code", action: sendVerificationCode)
+                .buttonStyle(OpalButtonStyle()).disabled(phoneNumber.isEmpty)
             if verificationID != nil {
-                TextField("Enter verification code", text: $verificationCode)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                    .padding()
-
-                Button("Verify and Sign In") {
-                    verifyAndSignIn()
-                }
-                .padding()
+                TextField("Six-digit code", text: $verificationCode)
+                    .textContentType(.oneTimeCode).keyboardType(.numberPad).opalCard()
+                Button("Verify and sign in", action: verifyAndSignIn)
+                    .buttonStyle(OpalButtonStyle()).disabled(verificationCode.count != 6)
             }
-        }
+        }.padding().opalBackground()
     }
 
     private func sendVerificationCode() {

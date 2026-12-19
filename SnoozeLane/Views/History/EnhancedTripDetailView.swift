@@ -10,6 +10,7 @@ import MapKit
 import SwiftUI
 
 struct EnhancedTripDetailView: View {
+    @Environment(\.dismiss) private var dismiss
     let trip: Trip
     @State private var mapRegion: MKCoordinateRegion
     @State private var showingFullMap = false
@@ -46,7 +47,7 @@ struct EnhancedTripDetailView: View {
                 // Header with back button and title
                 HStack {
                     Button(action: {
-                        // Navigation handled by parent
+                        dismiss()
                     }) {
                         Image(systemName: "chevron.left")
                             .font(.title2)
@@ -62,7 +63,7 @@ struct EnhancedTripDetailView: View {
                 // Trip Summary Section
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("Your Trip")
+                        Label("Trip details", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
                             .font(.title)
                             .fontWeight(.bold)
                             .foregroundColor(.primary)
@@ -293,7 +294,7 @@ struct FullMapView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             Map(
                 coordinateRegion: .constant(
                     MKCoordinateRegion(

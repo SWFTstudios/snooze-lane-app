@@ -69,7 +69,7 @@ struct EnhancedSearchModal: View {
     ]
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 0) {
                 // Search Header
                 VStack(spacing: 16) {
@@ -80,7 +80,7 @@ struct EnhancedSearchModal: View {
                             .foregroundColor(themeManager.currentTheme.secondaryText)
 
                         TextField("Search destinations...", text: $searchText)
-                            .font(.system(size: 18, weight: .medium))
+                            .font(.headline.weight(.medium))
                             .textFieldStyle(PlainTextFieldStyle())
                             .onChange(of: searchText) { _, newValue in
                                 locationViewModel.queryFragment = newValue
@@ -180,7 +180,7 @@ struct QuickDestinationsView: View {
                 // Section Header
                 HStack {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Quick Destinations")
+                        Text("Saved stops")
                             .font(.title2)
                             .fontWeight(.semibold)
                             .themedText(themeManager.currentTheme)
@@ -259,7 +259,7 @@ struct QuickDestinationCard: View {
             .frame(height: 100)
             .contentShape(Rectangle())
             .background(themeManager.currentTheme.tertiaryBackground)
-            .cornerRadius(16)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .themedBorder(themeManager.currentTheme)
             .themedShadow(themeManager.currentTheme)
         }
@@ -277,7 +277,7 @@ struct SearchResultsView: View {
         VStack(alignment: .leading, spacing: 16) {
             // Section Header
             VStack(alignment: .leading, spacing: 8) {
-                Text("Search Results")
+                Text("Matching places")
                     .font(.title2)
                     .fontWeight(.semibold)
                     .themedText(themeManager.currentTheme)
@@ -323,7 +323,7 @@ struct SearchResultsView: View {
                         }
                     }
                     .background(themeManager.currentTheme.secondaryBackground)
-                    .cornerRadius(16)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .themedShadow(themeManager.currentTheme)
                     .padding(.horizontal, 20)
                 }

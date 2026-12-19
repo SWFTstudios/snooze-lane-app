@@ -59,9 +59,9 @@ private struct BottomSheetModifier<SheetContent: View>: ViewModifier {
                             .background(
                                 LinearGradient(
                                     colors: [
-                                        Color(red: 0.08, green: 0.09, blue: 0.12),
+                                        Color.laneSurface,
                                         Color(red: 0.05, green: 0.06, blue: 0.09),
-                                        Color(red: 0.03, green: 0.04, blue: 0.06)
+                                        Color.laneInk
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
@@ -121,7 +121,7 @@ struct MapTypeSelector: View {
         .background(
             LinearGradient(
                 colors: [
-                    Color(red: 0.08, green: 0.09, blue: 0.12),
+                    Color.laneSurface,
                     Color(red: 0.05, green: 0.06, blue: 0.09)
                 ],
                 startPoint: .topLeading,

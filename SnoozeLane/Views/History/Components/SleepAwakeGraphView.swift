@@ -55,7 +55,7 @@ struct SleepAwakeGraphView: View {
             // Header
             HStack {
                 Text("Sleep Patterns")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundColor(.white)
                 
                 Spacer()
@@ -360,7 +360,7 @@ struct SleepAreaChartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Weekly Sleep Trend")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundColor(.white)
             
             GeometryReader { geometry in
@@ -386,7 +386,7 @@ struct SleepAreaChartView: View {
                                 let controlX = (prevX + x) / 2
                                 path.addCurve(
                                     to: CGPoint(x: x, y: y),
-                                    control1: CGPoint(x: controlX, y: path.currentPoint?.y ?? y),
+                                    control1: CGPoint(x: controlX, y: path.currentPoint?.y ?? CGFloat(y)),
                                     control2: CGPoint(x: controlX, y: y)
                                 )
                             }
@@ -425,7 +425,7 @@ struct SleepAreaChartView: View {
                                 let controlX = (prevX + x) / 2
                                 path.addCurve(
                                     to: CGPoint(x: x, y: y),
-                                    control1: CGPoint(x: controlX, y: path.currentPoint?.y ?? y),
+                                    control1: CGPoint(x: controlX, y: path.currentPoint?.y ?? CGFloat(y)),
                                     control2: CGPoint(x: controlX, y: y)
                                 )
                             }

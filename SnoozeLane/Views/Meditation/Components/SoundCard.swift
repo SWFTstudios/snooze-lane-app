@@ -54,7 +54,7 @@ struct SoundCard: View {
                 
                 // Sound name
                 Text(sound.name)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -77,18 +77,18 @@ struct SoundCard: View {
             .frame(maxWidth: .infinity, minHeight: 140)
             .padding(.vertical, 16)
             .background(
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(
                         isCurrentSound
-                            ? Color("MainOrange").opacity(0.15)
-                            : Color.white.opacity(0.06)
+                            ? Color.laneMint.opacity(0.16)
+                            : Color.laneSurface
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16)
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .stroke(
                                 isCurrentSound
-                                    ? Color("GlowOrange").opacity(0.4)
-                                    : Color.white.opacity(0.08),
+                                    ? Color.laneMint.opacity(0.8)
+                                    : Color.white.opacity(0.12),
                                 lineWidth: 1
                             )
                     )
@@ -117,9 +117,9 @@ struct CategoryTab: View {
         Button(action: onTap) {
             HStack(spacing: 6) {
                 Image(systemName: category.icon)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.caption.weight(.medium))
                 Text(category.rawValue)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.weight(.semibold))
             }
             .foregroundColor(isSelected ? .black : .white.opacity(0.7))
             .padding(.horizontal, 14)
@@ -154,14 +154,14 @@ struct NowPlayingBar: View {
                             .frame(width: 40, height: 40)
                         
                         Image(systemName: sound.icon)
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.callout.weight(.medium))
                             .foregroundColor(.white)
                     }
                     
                     // Sound info
                     VStack(alignment: .leading, spacing: 2) {
                         Text(sound.name)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white)
                         
                         HStack(spacing: 4) {
@@ -183,7 +183,7 @@ struct NowPlayingBar: View {
                     // Play/Pause button
                     Button(action: { audioManager.togglePlayPause() }) {
                         Image(systemName: audioManager.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 20, weight: .medium))
+                            .font(.title3.weight(.medium))
                             .foregroundColor(.white)
                             .frame(width: 44, height: 44)
                     }
@@ -191,25 +191,25 @@ struct NowPlayingBar: View {
                     // Stop button
                     Button(action: { audioManager.stop() }) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white.opacity(0.7))
                             .frame(width: 32, height: 32)
-                            .background(Color.white.opacity(0.1))
+                            .background(Color.laneSurface)
                             .clipShape(Circle())
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .fill(Color.white.opacity(0.1))
                         .background(
-                            RoundedRectangle(cornerRadius: 16)
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
                                 .fill(.ultraThinMaterial)
                                 .opacity(0.5)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 16)
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
                                 .stroke(Color("GlowOrange").opacity(0.3), lineWidth: 1)
                         )
                 )
@@ -227,7 +227,7 @@ struct SleepTimerPicker: View {
     @Environment(\.dismiss) private var dismiss
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 OpalBackgroundView()
                 
@@ -240,7 +240,7 @@ struct SleepTimerPicker: View {
                             }) {
                                 HStack {
                                     Text(option.displayName)
-                                        .font(.system(size: 17, weight: .medium))
+                                        .font(.body.weight(.medium))
                                         .foregroundColor(.white)
                                     
                                     Spacer()

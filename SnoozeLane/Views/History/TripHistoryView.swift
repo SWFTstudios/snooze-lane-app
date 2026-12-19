@@ -20,13 +20,13 @@ struct TripHistoryView: View {
     @State private var showingFilters = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 0) {
                 // Header with sync status
                 VStack(spacing: 12) {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Trip History")
+                            Text("Trip history")
                                 .font(.title2)
                                 .fontWeight(.bold)
                                 .foregroundColor(.white)
@@ -155,7 +155,7 @@ struct TripHistoryView: View {
                             .foregroundColor(.secondary)
 
                         VStack(spacing: 8) {
-                            Text("Couldn't Find Any Trips")
+                            Text("No trips yet")
                                 .font(.title3)
                                 .fontWeight(.semibold)
                                 .foregroundColor(.white)
@@ -248,7 +248,7 @@ private struct FirestoreTripFiltersView: View {
     @State private var newestFirst = true
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             Form {
                 Section(header: Text("Date Range")) {
                     DatePicker(
@@ -370,7 +370,7 @@ struct TripRowView: View {
                                 Image(systemName: "phone.fill")
                                     .font(.caption)
                                     .foregroundColor(.green)
-                                Text("Call Made")
+                                Text("Call requested")
                                     .font(.caption)
                                     .foregroundColor(.green)
                             }
@@ -392,10 +392,10 @@ struct TripRowView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 16)
-        .background(Color.white.opacity(0.1))
-        .cornerRadius(16)
+        .background(Color.laneSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(Color.white.opacity(0.2), lineWidth: 1)
         )
         .buttonStyle(PlainButtonStyle())
@@ -425,7 +425,7 @@ struct ExportOptionsView: View {
     }
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 20) {
                 Text("Export Trip History")
                     .font(.title2)
@@ -452,7 +452,7 @@ struct ExportOptionsView: View {
                                     .foregroundColor(.white)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
-                                    .background(Color.white.opacity(0.1))
+                                    .background(Color.laneSurface)
                                     .cornerRadius(8)
                             }
                         }
@@ -468,7 +468,7 @@ struct ExportOptionsView: View {
                                     .foregroundColor(.white)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
-                                    .background(Color.white.opacity(0.1))
+                                    .background(Color.laneSurface)
                                     .cornerRadius(8)
                             }
                         }
@@ -476,10 +476,10 @@ struct ExportOptionsView: View {
                     .padding(.horizontal)
                 }
                 .padding(.vertical, 8)
-                .background(Color.white.opacity(0.1))
-                .cornerRadius(16)
+                .background(Color.laneSurface)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .stroke(Color.white.opacity(0.2), lineWidth: 1)
                 )
                 .padding(.horizontal)
@@ -816,10 +816,10 @@ struct ExportOptionCard: View {
                     .foregroundColor(.gray)
             }
             .padding()
-            .background(Color.white.opacity(0.1))
-            .cornerRadius(16)
+            .background(Color.laneSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .stroke(Color.white.opacity(0.2), lineWidth: 1)
             )
         }
@@ -835,7 +835,7 @@ struct TripDetailView: View {
     @State private var showingShareSheet = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     // Header
@@ -875,7 +875,7 @@ struct TripDetailView: View {
                                 HStack(spacing: 4) {
                                     Image(systemName: "phone.fill")
                                         .foregroundColor(.green)
-                                    Text("Call Made")
+                                    Text("Call requested")
                                         .font(.caption)
                                         .foregroundColor(.green)
                                 }
@@ -957,10 +957,10 @@ struct TripDetailView: View {
                         .cornerRadius(12)
                     }
                     .padding()
-                    .background(Color.white.opacity(0.1))
-                    .cornerRadius(16)
+                    .background(Color.laneSurface)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16)
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .stroke(Color.white.opacity(0.2), lineWidth: 1)
                     )
 
@@ -1200,10 +1200,10 @@ struct DetailCard<Content: View>: View {
             content
         }
         .padding()
-        .background(Color.white.opacity(0.1))
-        .cornerRadius(16)
+        .background(Color.laneSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(Color.white.opacity(0.2), lineWidth: 1)
         )
     }
@@ -1216,7 +1216,7 @@ struct DateRangePickerView: View {
     @StateObject private var themeManager = ThemeManager.shared
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 20) {
                 Text("Select Date Range")
                     .font(.title2)

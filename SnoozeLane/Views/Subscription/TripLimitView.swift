@@ -9,186 +9,165 @@ import FirebaseAuth
 import SwiftUI
 
 struct TripLimitView: View {
-    @StateObject private var subscriptionManager = SubscriptionManager()
-    @State private var showingUpgrade = false
-    @State private var timeUntilReset: TimeInterval = 0
-    @State private var timer: Timer?
+  @StateObject private var subscriptionManager = SubscriptionManager()
+  @State private var showingUpgrade = false
+  @State private var timeUntilReset: TimeInterval = 0
+  @State private var timer: Timer?
 
-    let onDismiss: () -> Void
+  let onDismiss: () -> Void
 
-    var body: some View {
-        VStack(spacing: 24) {
-            // Icon
-            Image(systemName: "clock.badge.exclamationmark")
-                .font(.system(size: 60))
-                .foregroundColor(.orange)
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 24) {
+        LaneHeader(
+          symbol: "clock.badge.exclamationmark", title: "Trip limit reached",
+          detail: "Check when your next trip is available or explore plans.")
+        VStack(spacing: 12) {
+          if let tripInfo = subscriptionManager.tripLimitInfo {
+            Text(tripInfo.message)
+              .font(.subheadline)
+              .foregroundColor(.secondary)
+              .multilineTextAlignment(.center)
 
-            // Title
-            Text("Trip Limit Reached")
-                .font(.title)
-                .fontWeight(.bold)
-                .multilineTextAlignment(.center)
+            if tripInfo.nextResetDate != nil {
+              VStack(spacing: 8) {
+                Text("Your next reset")
+                  .font(.caption)
+                  .foregroundColor(.secondary)
 
-            // Message
-            VStack(spacing: 12) {
-                if let tripInfo = subscriptionManager.tripLimitInfo {
-                    Text(tripInfo.message)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-
-                    if let resetDate = tripInfo.nextResetDate {
-                        VStack(spacing: 8) {
-                            Text("Next free trip at midnight")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-
-                            Text(formatTimeRemaining(timeUntilReset))
-                                .font(.headline)
-                                .fontWeight(.semibold)
-                                .foregroundColor(.blue)
-                        }
-                        .padding()
-                        .background(Color(.systemGray6))
-                        .cornerRadius(12)
-                    } else {
-                        VStack(spacing: 8) {
-                            Text("You've used today's free trip")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-
-                            Text("Next free trip at midnight")
-                                .font(.headline)
-                                .fontWeight(.semibold)
-                                .foregroundColor(.orange)
-                        }
-                        .padding()
-                        .background(Color(.systemGray6))
-                        .cornerRadius(12)
-                    }
-                }
+                Text(formatTimeRemaining(timeUntilReset))
+                  .font(.headline)
+                  .fontWeight(.semibold)
+                  .foregroundColor(.blue)
+              }
+              .padding()
+              .background(Color(.systemGray6))
+              .cornerRadius(12)
             }
+          }
+        }
 
-            // Options
-            VStack(spacing: 16) {
-                // Upgrade Button
-                Button(action: { showingUpgrade = true }) {
-                    HStack {
-                        Image(systemName: "crown.fill")
-                        Text("Upgrade to Premium")
-                            .fontWeight(.semibold)
-                    }
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(
-                        LinearGradient(
-                            colors: [.yellow, .orange],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .cornerRadius(12)
-                }
-
-                // Wait Option
-                Button(action: onDismiss) {
-                    Text("Wait until midnight for next free trip")
-                        .fontWeight(.medium)
-                        .foregroundColor(.primary)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color(.systemGray6))
-                        .cornerRadius(12)
-                }
+        // Options
+        VStack(spacing: 16) {
+          // Upgrade Button
+          Button(action: { showingUpgrade = true }) {
+            HStack {
+              Image(systemName: "crown.fill")
+              Text("Upgrade to Premium")
+                .fontWeight(.semibold)
             }
-
-            // Premium Benefits Preview
-            VStack(alignment: .leading, spacing: 12) {
-                Text("With Premium:")
-                    .font(.headline)
-                    .fontWeight(.semibold)
-
-                HStack {
-                    Image(systemName: "infinity")
-                        .foregroundColor(.yellow)
-                    Text("Unlimited trips")
-                        .font(.subheadline)
-                }
-
-                HStack {
-                    Image(systemName: "bolt.fill")
-                        .foregroundColor(.yellow)
-                    Text("No waiting")
-                        .font(.subheadline)
-                }
-
-                HStack {
-                    Image(systemName: "star.fill")
-                        .foregroundColor(.yellow)
-                    Text("Premium features")
-                        .font(.subheadline)
-                }
-            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
             .padding()
-            .background(Color.yellow.opacity(0.1))
+            .background(
+              LinearGradient(
+                colors: [.yellow, .orange],
+                startPoint: .leading,
+                endPoint: .trailing
+              )
+            )
             .cornerRadius(12)
+          }
+
+          // Wait Option
+          Button(action: onDismiss) {
+            Text("Back to map")
+              .fontWeight(.medium)
+              .foregroundColor(.primary)
+              .frame(maxWidth: .infinity)
+              .padding()
+              .background(Color(.systemGray6))
+              .cornerRadius(12)
+          }
         }
-        .padding(24)
-        .onAppear {
-            startTimer()
-            loadSubscriptionData()
+
+        // Premium Benefits Preview
+        VStack(alignment: .leading, spacing: 12) {
+          Text("With Premium:")
+            .font(.headline)
+            .fontWeight(.semibold)
+
+          HStack {
+            Image(systemName: "infinity")
+              .foregroundColor(.yellow)
+            Text("Unlimited trips")
+              .font(.subheadline)
+          }
+
+          HStack {
+            Image(systemName: "bolt.fill")
+              .foregroundColor(.yellow)
+            Text("No daily trip limit")
+              .font(.subheadline)
+          }
+
+          HStack {
+            Image(systemName: "star.fill")
+              .foregroundColor(.yellow)
+            Text("No banner ads")
+              .font(.subheadline)
+          }
         }
-        .onDisappear {
-            timer?.invalidate()
-        }
-        .sheet(isPresented: $showingUpgrade) {
-            SubscriptionCheckoutView()
-        }
+        .padding()
+        .background(Color.yellow.opacity(0.1))
+        .cornerRadius(12)
+      }
+      .padding(24)
+    }.opalBackground()
+      .onAppear {
+        startTimer()
+        loadSubscriptionData()
+      }
+      .onDisappear {
+        timer?.invalidate()
+      }
+      .sheet(isPresented: $showingUpgrade) {
+        SubscriptionCheckoutView()
+      }
+  }
+
+  private func loadSubscriptionData() {
+    Task {
+      subscriptionManager.loadSubscription()
+      updateTimeRemaining()
+    }
+  }
+
+  private func startTimer() {
+    timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+      updateTimeRemaining()
+    }
+  }
+
+  private func updateTimeRemaining() {
+    guard let tripInfo = subscriptionManager.tripLimitInfo,
+      let resetDate = tripInfo.nextResetDate
+    else {
+      timeUntilReset = 0
+      return
     }
 
-    private func loadSubscriptionData() {
-        Task {
-            subscriptionManager.loadSubscription()
-            updateTimeRemaining()
-        }
+    timeUntilReset = resetDate.timeIntervalSinceNow
+    if timeUntilReset <= 0 {
+      timeUntilReset = 0
+      timer?.invalidate()
+      onDismiss()
     }
+  }
 
-    private func startTimer() {
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
-            updateTimeRemaining()
-        }
+  private func formatTimeRemaining(_ timeInterval: TimeInterval) -> String {
+    let hours = Int(timeInterval) / 3600
+    let minutes = Int(timeInterval) % 3600 / 60
+    let seconds = Int(timeInterval) % 60
+
+    if hours > 0 {
+      return String(format: "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+      return String(format: "%02d:%02d", minutes, seconds)
     }
-
-    private func updateTimeRemaining() {
-        guard let tripInfo = subscriptionManager.tripLimitInfo,
-            let resetDate = tripInfo.nextResetDate
-        else {
-            timeUntilReset = 0
-            return
-        }
-
-        timeUntilReset = resetDate.timeIntervalSinceNow
-        if timeUntilReset <= 0 {
-            timeUntilReset = 0
-            timer?.invalidate()
-            loadSubscriptionData()  // Refresh subscription data
-        }
-    }
-
-    private func formatTimeRemaining(_ timeInterval: TimeInterval) -> String {
-        let hours = Int(timeInterval) / 3600
-        let minutes = Int(timeInterval) % 3600 / 60
-        let seconds = Int(timeInterval) % 60
-
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            return String(format: "%02d:%02d", minutes, seconds)
-        }
-    }
+  }
 }
 
 #Preview {
-    TripLimitView(onDismiss: {})
+  TripLimitView(onDismiss: {})
 }

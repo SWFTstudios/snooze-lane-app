@@ -2,7 +2,7 @@ import SwiftUI
 import Firebase
 
 struct ReviewsAdminView: View {
-    @StateObject private var reviewsManager = ReviewsManager()
+    @StateObject private var reviewsManager = ReviewsManager(moderating: true)
     @State private var selectedStatusFilter: Review.ReviewStatus? = nil
     @State private var searchText = ""
     @State private var showingExportSheet = false
@@ -29,7 +29,7 @@ struct ReviewsAdminView: View {
     }
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack {
                 if reviewsManager.isLoading {
                     ProgressView("Loading Reviews...")
@@ -57,7 +57,7 @@ struct ReviewsAdminView: View {
                         
                         Section("Reviews (\(filteredReviews.count))") {
                             if filteredReviews.isEmpty {
-                                Text("No reviews found matching your criteria.")
+                                ContentUnavailableView("No matching reviews", systemImage: "line.3.horizontal.decrease.circle", description: Text("Try a different status or search term."))
                                     .foregroundColor(.gray)
                             } else {
                                 ForEach(filteredReviews) { review in

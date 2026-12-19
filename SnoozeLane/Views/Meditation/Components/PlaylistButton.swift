@@ -21,7 +21,7 @@ struct PlaylistButton: View {
                 // Platform info
                 VStack(alignment: .leading, spacing: 4) {
                     Text("SnoozeLane Playlist")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.callout.weight(.semibold))
                         .foregroundColor(.white)
                     
                     Text("Listen on \(platform.rawValue)")
@@ -33,15 +33,15 @@ struct PlaylistButton: View {
                 
                 // Arrow
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundColor(.white.opacity(0.5))
             }
             .padding(16)
             .background(
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Color.white.opacity(0.08))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16)
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .stroke(platform.color.opacity(0.3), lineWidth: 1)
                     )
             )
@@ -126,11 +126,11 @@ struct MusicSectionHeader: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "music.note.list")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                     .foregroundColor(Color("GlowOrange"))
                 
                 Text("Music Playlists")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.headline.weight(.bold))
                     .foregroundColor(.white)
             }
             

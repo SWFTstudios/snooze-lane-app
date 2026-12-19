@@ -11,7 +11,7 @@ import Foundation
 struct Subscription: Codable {
     let id = UUID()
     let userId: String
-    let subscriptionType: SubscriptionType
+    var subscriptionType: SubscriptionType
     let startDate: Date
     let expiryDate: Date?
     let freeTripsUsed: Int
@@ -22,6 +22,20 @@ struct Subscription: Codable {
     let monthlyTripsUsed: Int
     let monthlyTripsResetDate: Date?
     let overageCharges: Int  // Number of overage trips charged
+
+    var timeZone: String?
+    var verifiedBy: String?
+
+    var allowanceCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        if let timeZone, let zone = TimeZone(identifier: timeZone) { calendar.timeZone = zone }
+        return calendar
+    }
+
+    var monthlyUsage: Int {
+        if let reset = monthlyTripsResetDate, reset <= Date() { return 0 }
+        return monthlyTripsUsed
+    }
 
     var isActive: Bool {
         switch subscriptionType {
@@ -40,7 +54,7 @@ struct Subscription: Codable {
         case .lightPack:
             return lightPackTripsRemaining > 0
         case .commuterMonthly, .commuterAnnual:
-            return isActive && monthlyTripsUsed < getMonthlyTripLimit()
+            return isActive && monthlyUsage < getMonthlyTripLimit()
         case .workWarriorMonthly, .workWarriorAnnual, .admin:
             return isActive  // Unlimited trips
         }
@@ -51,7 +65,7 @@ struct Subscription: Codable {
         guard subscriptionType == .free else { return false }
         guard let lastFreeTrip = lastFreeTripDate else { return true }  // First time user has 1 trip
 
-        let calendar = Calendar.current
+        let calendar = allowanceCalendar
         let now = Date()
         return !calendar.isDate(lastFreeTrip, inSameDayAs: now)  // Has trip if not used today
     }
@@ -63,7 +77,7 @@ struct Subscription: Codable {
         case .lightPack:
             return lightPackTripsRemaining
         case .commuterMonthly, .commuterAnnual:
-            return max(0, getMonthlyTripLimit() - monthlyTripsUsed)
+            return max(0, getMonthlyTripLimit() - monthlyUsage)
         case .workWarriorMonthly, .workWarriorAnnual, .admin:
             return Int.max  // Unlimited
         }
@@ -78,7 +92,7 @@ struct Subscription: Codable {
 
     /// Start of the next calendar day (midnight) in user's local timezone.
     private func nextMidnight() -> Date? {
-        let calendar = Calendar.current
+        let calendar = allowanceCalendar
         return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date()))
     }
 

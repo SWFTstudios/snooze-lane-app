@@ -2,6 +2,8 @@ import Contacts
 import ContactsUI
 import Firebase
 import FirebaseAuth
+import FirebaseFirestore
+import FirebaseFunctions
 import LinkPresentation
 import MapKit
 import SwiftUI
@@ -25,11 +27,8 @@ class SettingsViewModel: ObservableObject {
     @Published var defaultAlarmRadius: Int = 500
     @Published var showReviewPopup: Bool = false
 
-    private var observer: NSObjectProtocol?
-    private var observers: [NSObjectProtocol] = []
-    private let notificationCenter = NotificationCenter.default
-    private let db = Firestore.firestore()
-    private let logger = Logger(subsystem: "com.snoozelane.app", category: "Settings")
+    private var authListener: AuthStateDidChangeListenerHandle?
+    private var countListener: ListenerRegistration?
 
     init() {
         // Load saved settings from UserDefaults
@@ -72,150 +71,28 @@ class SettingsViewModel: ObservableObject {
             print("🗺️ SettingsViewModel initialized - Map type set to default: \(selectedMapType)")
         }
 
-        setupObserver()
-
-        // Only fetch call count if user is logged in
-        if isUserLoggedIn() {
-            fetchCallCount()
-        }
-    }
-
-    deinit {
-        // Remove all observers
-        for observer in observers {
-            notificationCenter.removeObserver(observer)
-        }
-        observers.removeAll()
-    }
-
-    private func isUserLoggedIn() -> Bool {
-        return Auth.auth().currentUser != nil
-    }
-
-    private func setupObserver() {
-        logger.debug("🔄 Setting up call count and trip completion observers")
-
-        // Observer for call count updates
-        observer = notificationCenter.addObserver(
-            forName: .callCountUpdated,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            if let newCount = notification.userInfo?["count"] as? Int {
-                self?.logger.notice("📢 Received call count update: \(newCount)")
-                self?.callCount = newCount
-            }
-        }
-
-        // Observer for trip completion - refresh call count when trip completes
-        let tripObserver = notificationCenter.addObserver(
-            forName: .tripCompleted,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.logger.notice("🎯 Trip completed, refreshing call count...")
-            self?.fetchCallCount()
-        }
-
-        // Store both observers - unwrap the optional observer
-        if let unwrappedObserver = observer {
-            observers.append(unwrappedObserver)
-        }
-        observers.append(tripObserver)
-
-        // Add Firebase Auth state listener
-        _ = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            DispatchQueue.main.async {
-                if let user = user {
-                    self?.logger.debug("👤 Firebase Auth: User logged in with ID: \(user.uid)")
-                    // User is logged in, fetch call count
-                    self?.fetchCallCount()
-                } else {
-                    self?.logger.debug("👤 Firebase Auth: User logged out")
-                    // User is logged out, reset call count and clear any pending operations
-                    self?.callCount = 0
-                    self?.observers.removeAll()
+        authListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            guard let self else { return }
+            self.countListener?.remove()
+            self.callCount = 0
+            guard let uid = user?.uid else { return }
+            self.countListener = Firestore.firestore().collection("Users").document(uid)
+                .addSnapshotListener { [weak self] snapshot, _ in
+                    guard Auth.auth().currentUser?.uid == uid else { return }
+                    self?.callCount = snapshot?.data()?["CallCount"] as? Int ?? 0
                 }
-            }
         }
     }
 
-    func fetchCallCount() {
-        guard isUserLoggedIn() else {
-            logger.error("❌ Cannot fetch call count: User not logged in")
-            return
-        }
-
-        let userID = Auth.auth().currentUser!.uid
-        logger.debug("📊 Fetching call count for user: \(userID)")
-
-        db.collection("Users").document(userID).getDocument { [weak self] document, error in
-            if let error = error {
-                self?.logger.error("❌ Error getting call count: \(error.localizedDescription)")
-                return
-            }
-
-            if let document = document, document.exists {
-                if let count = document.data()?["CallCount"] as? Int {
-                    DispatchQueue.main.async {
-                        self?.logger.notice("📈 Initial call count fetched: \(count)")
-                        self?.callCount = count
-                    }
-                }
-            } else {
-                self?.logger.warning("⚠️ No document found for user")
-                // Initialize the call count for new users
-                self?.initializeUserCallCount(userID: userID)
-            }
-        }
-    }
-
-    private func initializeUserCallCount(userID: String) {
-        logger.debug("🆕 Initializing call count for new user: \(userID)")
-        db.collection("Users").document(userID).setData([
-            "CallCount": 0
-        ]) { [weak self] error in
-            if let error = error {
-                self?.logger.error("❌ Error initializing call count: \(error.localizedDescription)")
-            } else {
-                self?.logger.notice("✅ Successfully initialized call count to 0")
-                DispatchQueue.main.async {
-                    self?.callCount = 0
-                }
-            }
-        }
-    }
-
-    func resetCallCount() {
-        guard isUserLoggedIn() else {
-            logger.error("❌ Cannot reset call count: User not logged in")
-            return
-        }
-
-        let userID = Auth.auth().currentUser!.uid
-        logger.debug("🔄 Resetting call count for user: \(userID)")
-
-        db.collection("Users").document(userID).updateData([
-            "CallCount": 0
-        ]) { [weak self] error in
-            if let error = error {
-                self?.logger.error("❌ Error resetting call count: \(error.localizedDescription)")
-            } else {
-                self?.logger.notice("✅ Successfully reset call count to 0")
-                DispatchQueue.main.async {
-                    self?.callCount = 0
-                }
-            }
-        }
-    }
+    func resetCallCount() { callCount = 0 }
 
     func clearObservers() {
-        // Remove all observers
-        for observer in observers {
-            notificationCenter.removeObserver(observer)
-        }
-        observers.removeAll()
+        countListener?.remove()
+        if let authListener { Auth.auth().removeStateDidChangeListener(authListener) }
+        authListener = nil
     }
+
+    deinit { clearObservers() }
 }
 
 struct SettingsView: View {
@@ -238,20 +115,23 @@ struct SettingsView: View {
     @State private var alertTitle = ""
     @State private var showLocationPermissionsSheet = false
     @State private var showAddContactSheet = false
-    @State private var showAdminView = false
+    @ObservedObject private var ads = AdPrivacy.shared
+    @State private var confirmDeletion = false
+    @State private var deletingAccount = false
+    @State private var deletionError = ""
     @State private var showSubscriptionSettings = false
     @State private var showTripHistory = false
     @State private var showMeditationSounds = false
 
-    let twilioPhoneNumber = "8557096502"
+    let twilioPhoneNumber = "+18557096502"
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
                     // Contact Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Contact")
+                        Label("Contact", systemImage: "person.crop.circle").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -282,12 +162,9 @@ struct SettingsView: View {
                     // Subscription Status Section
                     SubscriptionStatusSection()
 
-                    // Admin Section (only show for admin users)
-                    AdminSection(showAdminView: $showAdminView)
-
                     // Meditation Sounds Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Relaxation")
+                        Label("Relaxation", systemImage: "waveform").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -311,7 +188,7 @@ struct SettingsView: View {
                                             )
                                             .frame(width: 36, height: 36)
                                         Image(systemName: "waveform")
-                                            .font(.system(size: 16, weight: .medium))
+                                            .font(.callout.weight(.medium))
                                             .foregroundColor(Color("GlowOrange"))
                                     }
                                     VStack(alignment: .leading, spacing: 2) {
@@ -335,7 +212,7 @@ struct SettingsView: View {
 
                     // App Preferences Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("App Preferences")
+                        Label("App Preferences", systemImage: "slider.horizontal.3").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -369,7 +246,7 @@ struct SettingsView: View {
 
                     // Map Settings Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Map Settings")
+                        Label("Map Settings", systemImage: "map").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -518,7 +395,7 @@ struct SettingsView: View {
 
                     // Wake-Up Settings Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Wake-Up Settings")
+                        Label("Wake-Up Settings", systemImage: "alarm").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -567,7 +444,7 @@ struct SettingsView: View {
                                             }
                                         }
                                     ),
-                                    in: 100...2000,
+                                    in: 100...5000,
                                     step: 50
                                 )
                                 .accentColor(.orange)
@@ -578,7 +455,7 @@ struct SettingsView: View {
                                         .font(.caption2)
                                         .foregroundColor(.gray)
                                     Spacer()
-                                    Text(formatRangeLabel(2000))
+                                    Text(formatRangeLabel(5000))
                                         .font(.caption2)
                                         .foregroundColor(.gray)
                                 }
@@ -636,7 +513,7 @@ struct SettingsView: View {
 
                     // Support Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Support")
+                        Label("Support", systemImage: "questionmark.circle").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -764,6 +641,23 @@ struct SettingsView: View {
                     }
                     .padding(.horizontal)
 
+                    if ads.needsOptions {
+                        Button("Advertising privacy choices") { ads.options() }
+                    }
+
+                    Button("Delete account", role: .destructive) { confirmDeletion = true }
+                        .disabled(deletingAccount)
+                        .confirmationDialog("Delete your account, saved places, reviews and trip history permanently?",
+                                            isPresented: $confirmDeletion, titleVisibility: .visible) {
+                            Button("Delete permanently", role: .destructive) { deleteAccount() }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("Any linked web subscription will be canceled immediately. Manage Apple subscriptions separately in the App Store to stop renewal.")
+                        }
+                        .alert("Account deletion", isPresented: Binding(get: { !deletionError.isEmpty },
+                              set: { if !$0 { deletionError = "" } })) { Button("OK") {} }
+                        message: { Text(deletionError) }
+
                     // Subscription Settings Section
                     VStack(spacing: 12) {
                         Button(action: {
@@ -772,10 +666,10 @@ struct SettingsView: View {
                             HStack {
                                 Image(systemName: "creditcard")
                                     .font(.title2)
-                                    .foregroundColor(.white.opacity(0.3))
+                                    .foregroundColor(.white)
                                 Text("Subscription Settings")
                                     .fontWeight(.medium)
-                                    .foregroundColor(.white.opacity(0.3))
+                                    .foregroundColor(.white)
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .font(.caption)
@@ -818,11 +712,8 @@ struct SettingsView: View {
                 }
             )
         }
-        .sheet(isPresented: $showAdminView) {
-            AdminCodeGeneratorView()
-        }
         .sheet(isPresented: $showSubscriptionSettings) {
-            SubscriptionSettingsView()
+            SubscriptionCheckoutView()
         }
         .sheet(isPresented: $showTripHistory) {
             TripHistoryView()
@@ -831,7 +722,7 @@ struct SettingsView: View {
             Button("OK") {}
         } message: {
             Text(
-                "Snooze Lane has been added to your contacts. Don't forget to add it to your favorites for Do Not Disturb bypass!"
+                "Snooze Lane has been added to your contacts. Check Focus settings to allow calls from this contact."
             )
         }
         // .sheet(isPresented: $viewModel.showReviewsAdmin) {
@@ -845,37 +736,21 @@ struct SettingsView: View {
         }
     }
 
-    func savePhoneNumber() {
-        let store = CNContactStore()
-        let contact = CNMutableContact()
-
-        // Set the name and other details
-        contact.givenName = "Snooze Lane"
-        contact.note =
-            "Add this contact to your favorites and allow Snooze Lane to wake you up even on Do Not Disturb bypass. \n\nSettings > Focus > Do Not Disturb > \nAllow Notifications from Snooze Lane under People and Apps"
-
-        // Set the phone number
-        contact.phoneNumbers = [
-            CNLabeledValue(
-                label: CNLabelPhoneNumberMain,
-                value: CNPhoneNumber(stringValue: twilioPhoneNumber))
-        ]
-
-        // Set the contact image if you have an image asset
-        if let imageData = UIImage(named: "appLogo")?.pngData() {
-            contact.imageData = imageData
-        }
-
-        let saveRequest = CNSaveRequest()
-        saveRequest.add(contact, toContainerWithIdentifier: nil)
-
-        do {
-            try store.execute(saveRequest)
-            savedContact = contact.copy() as? CNContact
-            showingSaveConfirmation = true  // Show confirmation alert on success
-        } catch {
-            print("Failed to save contact: \(error)")
-            showingSaveConfirmation = false  // Optionally handle error feedback
+    private func deleteAccount() {
+        deletingAccount = true
+        Task { @MainActor in
+            defer { deletingAccount = false }
+            do {
+                let function = Functions.functions().httpsCallable("deleteSnoozeAccount")
+                function.timeoutInterval = 300
+                _ = try await function.call(["confirm": true])
+                tripProgressViewModel.stopTrip()
+                TripHistoryManager.shared.clearAllTrips()
+                if let domain = Bundle.main.bundleIdentifier {
+                    UserDefaults.standard.removePersistentDomain(forName: domain)
+                }
+                logout()
+            } catch { deletionError = error.localizedDescription }
         }
     }
 
@@ -970,7 +845,7 @@ struct SettingsView: View {
 
     private func formatDisplayValue(_ value: Double) -> String {
         let distanceFormatter = DistanceFormattingManager.shared
-        return distanceFormatter.formatDistance(value, includeUnit: true)
+        return distanceFormatter.formatAlarmRadius(value)
     }
 }
 
@@ -985,7 +860,7 @@ struct StatisticsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Statistics")
+            Label("Statistics", systemImage: "chart.bar").labelStyle(.titleAndIcon)
                 .font(.headline)
                 .foregroundColor(.white)
                 .padding(.horizontal)
@@ -998,7 +873,7 @@ struct StatisticsSection: View {
                         Image(systemName: "clock.arrow.circlepath")
                             .font(.title2)
                             .foregroundColor(.white)
-                        Text("Trip History")
+                        Text("Trip history")
                             .fontWeight(.medium)
                             .foregroundColor(.white)
                         Spacer()
@@ -1148,8 +1023,7 @@ struct TripCounterCard: View {
             // Only show reset button for admin users
             if subscriptionManager.currentSubscription?.subscriptionType == .admin {
                 Button("Reset Trip Counter") {
-                    tripProgressViewModel.completedTripsCount = 0
-                    UserDefaults.standard.set(0, forKey: "completedTripsCount")
+                    tripProgressViewModel.resetCompletedTrips()
                 }
                 .foregroundColor(.white)
                 .padding(.horizontal, 16)
@@ -1192,20 +1066,24 @@ struct SubscriptionStatusSection: View {
                         onUpgrade: { showingUpgrade = true }
                     )
                 } else {
-                    // Loading state
-                    VStack(spacing: 8) {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                        Text("Loading subscription...")
-                            .font(.caption)
-                            .foregroundColor(.white.opacity(0.7))
+                    if let error = subscriptionManager.errorMessage {
+                        Text(error).font(.subheadline)
+                        Button("Restore purchases") { showingUpgrade = true }
+                    } else {
+                        VStack(spacing: 8) {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                            Text("Loading subscription...")
+                                .font(.caption)
+                                .foregroundColor(.white.opacity(0.7))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color.white.opacity(0.05))
+                        )
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.white.opacity(0.05))
-                    )
                 }
             }
             .padding(.horizontal)
@@ -1298,7 +1176,7 @@ struct SubscriptionStatusCard: View {
                 HStack {
                     Image(systemName: "infinity")
                         .foregroundColor(.yellow)
-                    Text("Unlimited trips")
+                    Text(tripLimitInfo?.message ?? "Checking trips…")
                         .font(.subheadline)
                         .foregroundColor(.white)
                     Spacer()
@@ -1323,18 +1201,12 @@ struct SettingsButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(
-                isDestructive ? Color.red.opacity(0.8) : Color.gray.opacity(0.2)
-            )
-            .foregroundColor(.white)
-            .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.gray.opacity(0.3), lineWidth: 1)
-            )
-            .opacity(configuration.isPressed ? 0.7 : 1.0)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .foregroundStyle(isDestructive ? Color.red : Color.white)
+            .background(isDestructive ? Color.red.opacity(0.16) : Color.laneSurface,
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -1342,7 +1214,7 @@ struct InstructionsView: View {
     @Environment(\.dismiss) var dismiss
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     instructionSection(
@@ -1399,7 +1271,7 @@ struct InstructionsView: View {
             HStack {
                 Image(systemName: icon)
                     .font(.title2)
-                    .foregroundColor(Color("MainOrange"))
+                    .foregroundColor(Color.laneAccent)
                 Text(title)
                     .font(.headline)
             }
@@ -1421,7 +1293,7 @@ struct LocationPermissionsView: View {
     @EnvironmentObject var locationManager: LocationManager
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 20) {
                 // Header
                 VStack(spacing: 8) {
@@ -1629,7 +1501,7 @@ struct ReviewPopupView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 24) {
                 // Header
                 VStack(spacing: 16) {
@@ -1734,7 +1606,7 @@ struct AddContactSheet: View {
     @State private var errorMessage = ""
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 24) {
                 // Header
                 VStack(spacing: 16) {
@@ -1877,11 +1749,24 @@ struct AddContactSheet: View {
         isCreatingContact = true
 
         let store = CNContactStore()
+        if CNContactStore.authorizationStatus(for: .contacts) == .notDetermined {
+            store.requestAccess(for: .contacts) { allowed, _ in
+                DispatchQueue.main.async {
+                    if allowed { createContact() }
+                    else {
+                        isCreatingContact = false
+                        errorMessage = "Allow Contacts in Settings or save the number manually."
+                        showError = true
+                    }
+                }
+            }
+            return
+        }
         let contact = CNMutableContact()
 
         // Set the name and other details
         contact.givenName = "Snooze Lane"
-        contact.note = "Wake-up service - Add to favorites for Do Not Disturb bypass"
+
 
         // Set the phone number
         contact.phoneNumbers = [
@@ -1911,870 +1796,5 @@ struct AddContactSheet: View {
         }
 
         isCreatingContact = false
-    }
-}
-
-// MARK: - Admin User View Toggle
-struct AdminUserViewToggle: View {
-    @AppStorage("adminSimulatedUserType") private var simulatedUserType: String = "admin"
-    @StateObject private var subscriptionManager = SubscriptionManager()
-
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Image(systemName: "theatermasks.fill")
-                    .font(.title2)
-                    .foregroundColor(.purple)
-                    .frame(width: 24)
-
-                Text("View As User Type")
-                    .font(.subheadline)
-                    .foregroundColor(.white.opacity(0.9))
-
-                Spacer()
-            }
-
-            // Segmented Picker for user type
-            Picker("User Type", selection: $simulatedUserType) {
-                Text("Free").tag("free")
-                Text("Premium").tag("premium")
-                Text("Admin").tag("admin")
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: simulatedUserType) { _, newValue in
-                applyUserTypeSimulation(newValue)
-            }
-
-            // Status indicator
-            HStack {
-                Circle()
-                    .fill(
-                        simulatedUserType == "admin"
-                            ? Color.purple
-                            : (simulatedUserType == "premium" ? Color.blue : Color.gray)
-                    )
-                    .frame(width: 8, height: 8)
-
-                Text("Currently viewing as: \(simulatedUserType.capitalized)")
-                    .font(.caption)
-                    .foregroundColor(.gray)
-
-                Spacer()
-            }
-            .padding(.leading, 32)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color.purple.opacity(0.1))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.purple.opacity(0.3), lineWidth: 1)
-                )
-        )
-    }
-
-    private func applyUserTypeSimulation(_ userType: String) {
-        print("🎭 Admin simulating user type: \(userType)")
-
-        // Create a simulated subscription based on selected type
-        Task {
-            switch userType {
-            case "free":
-                await simulateFreeUser()
-            case "premium":
-                await simulatePremiumUser()
-            case "admin":
-                await restoreAdminUser()
-            default:
-                break
-            }
-        }
-    }
-
-    private func simulateFreeUser() async {
-        print("🎭 Simulating Free User view")
-        // Temporarily change subscription to free for testing
-        // Note: This is for UI testing only, doesn't affect actual subscription
-        DispatchQueue.main.async {
-            // Post notification to update UI components
-            NotificationCenter.default.post(
-                name: Notification.Name("adminSimulateUserType"),
-                object: nil,
-                userInfo: ["userType": "free"]
-            )
-        }
-    }
-
-    private func simulatePremiumUser() async {
-        print("🎭 Simulating Premium User view")
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(
-                name: Notification.Name("adminSimulateUserType"),
-                object: nil,
-                userInfo: ["userType": "premium"]
-            )
-        }
-    }
-
-    private func restoreAdminUser() async {
-        print("🎭 Restoring Admin view")
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(
-                name: Notification.Name("adminSimulateUserType"),
-                object: nil,
-                userInfo: ["userType": "admin"]
-            )
-        }
-    }
-}
-
-// MARK: - Admin Section
-struct AdminSection: View {
-    @Binding var showAdminView: Bool
-    @EnvironmentObject var subscriptionManager: SubscriptionManager
-    @AppStorage("adminSimulatedUserType") private var simulatedUserType: String = "admin"
-    @State private var accessCode: String = ""
-    @State private var showingAccessCodeAlert = false
-    @State private var accessCodeMessage = ""
-    @State private var showGeneratedCodesView = false
-
-    var body: some View {
-        Group {
-            if isAdminUser() {
-                adminSectionContent
-            }
-        }
-    }
-
-    private var adminSectionContent: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // Only show "Admin" heading when simulating admin user
-            if simulatedUserType == "admin" {
-                Text("Admin")
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .padding(.horizontal)
-            }
-
-            VStack(spacing: 12) {
-                // Show different content based on simulated user type
-                if simulatedUserType == "free" || simulatedUserType == "premium" {
-                    // Promo Code Entry for Free/Premium User View
-                    VStack(spacing: 12) {
-                        Text("Enter Promo Code")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundColor(.white)
-                            .padding(.horizontal)
-
-                        HStack {
-                            Image(systemName: "key.fill")
-                                .font(.title2)
-                                .foregroundColor(.orange)
-
-                            TextField("Enter promo code", text: $accessCode)
-                                .textFieldStyle(PlainTextFieldStyle())
-                                .autocapitalization(.allCharacters)
-                                .disableAutocorrection(true)
-                                .foregroundColor(.white)
-                                .onChange(of: accessCode) { _, newValue in
-                                    // Auto-format to SNOOZE-XXXXXXXX
-                                    let filtered = newValue.uppercased().filter {
-                                        $0.isLetter || $0.isNumber || $0 == "-"
-                                    }
-
-                                    if filtered.hasPrefix("SNOOZE-") {
-                                        // Limit to 8 characters after SNOOZE-
-                                        let suffix = String(filtered.dropFirst(7)).prefix(8)
-                                        accessCode = "SNOOZE-" + suffix
-                                    } else if filtered.hasPrefix("SNOOZE")
-                                        && !filtered.hasPrefix("SNOOZE-")
-                                    {
-                                        // Add dash if missing
-                                        let suffix = String(filtered.dropFirst(6)).prefix(8)
-                                        accessCode = "SNOOZE-" + suffix
-                                    } else {
-                                        // Start with SNOOZE- if not present
-                                        let clean = filtered.prefix(8)
-                                        accessCode = "SNOOZE-" + clean
-                                    }
-                                }
-
-                            Button("Apply") {
-                                validateAccessCode()
-                            }
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.orange)
-                            .cornerRadius(8)
-                            .disabled(accessCode.count != 16)  // SNOOZE-XXXXXXXX = 16 chars
-                            .opacity(accessCode.count == 16 ? 1.0 : 0.5)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(Color.white.opacity(0.1))
-                        .cornerRadius(12)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(Color.white.opacity(0.2), lineWidth: 1)
-                        )
-                        .padding(.horizontal)
-
-                        if !accessCodeMessage.isEmpty {
-                            Text(accessCodeMessage)
-                                .font(.caption)
-                                .foregroundColor(accessCodeMessage.contains("✅") ? .green : .red)
-                                .padding(.horizontal)
-                        }
-                    }
-                } else {
-                    // Admin Functions (Generate Codes, etc.)
-                    VStack(spacing: 12) {
-                        Button(action: {
-                            showAdminView = true
-                        }) {
-                            HStack {
-                                Image(systemName: "key.fill")
-                                    .font(.title2)
-                                    .foregroundColor(.white)
-                                Text("Generate Premium Access Codes")
-                                    .fontWeight(.medium)
-                                    .foregroundColor(.white)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundColor(.gray)
-                            }
-                        }
-                        .buttonStyle(SettingsButtonStyle())
-
-                        Button(action: {
-                            showGeneratedCodesView = true
-                        }) {
-                            HStack {
-                                Image(systemName: "list.bullet.rectangle")
-                                    .font(.title2)
-                                    .foregroundColor(.white)
-                                Text("View Generated Codes")
-                                    .fontWeight(.medium)
-                                    .foregroundColor(.white)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundColor(.gray)
-                            }
-                        }
-                        .buttonStyle(SettingsButtonStyle())
-                    }
-                }
-
-                // User View Simulator (always show for admin)
-                AdminUserViewToggle()
-            }
-            .padding(.horizontal)
-        }
-        .alert("Promo Code Result", isPresented: $showingAccessCodeAlert) {
-            Button("OK") {}
-        } message: {
-            Text(accessCodeMessage)
-        }
-        .sheet(isPresented: $showGeneratedCodesView) {
-            GeneratedCodesView()
-        }
-    }
-
-    private func validateAccessCode() {
-        let trimmed = accessCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard trimmed.count == 16 else {
-            accessCodeMessage = "❌ Please enter a valid promo code (e.g. SNOOZE-XXXXXXXX)"
-            showingAccessCodeAlert = true
-            return
-        }
-        guard trimmed.hasPrefix("SNOOZE-") else {
-            accessCodeMessage = "❌ Invalid promo code format"
-            showingAccessCodeAlert = true
-            return
-        }
-
-        Task {
-            do {
-                let isValid = try await subscriptionManager.validatePremiumAccessCode(trimmed)
-                await MainActor.run {
-                    if isValid {
-                        Task {
-                            await subscriptionManager.grantPremiumAccess(code: trimmed)
-                            await MainActor.run {
-                                accessCodeMessage =
-                                    "✅ Promo code accepted! Premium features activated."
-                                showingAccessCodeAlert = true
-                                accessCode = ""
-                                subscriptionManager.loadSubscription()
-                            }
-                        }
-                    } else {
-                        accessCodeMessage = "❌ Invalid or already used promo code."
-                        showingAccessCodeAlert = true
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    if let subError = error as? SubscriptionError {
-                        switch subError {
-                        case .accessCodeAlreadyUsed:
-                            accessCodeMessage = "❌ This promo code has already been used."
-                        case .accessCodeExpired:
-                            accessCodeMessage = "❌ This promo code has expired."
-                        default:
-                            accessCodeMessage = "❌ Invalid promo code."
-                        }
-                    } else {
-                        accessCodeMessage = "❌ Error validating code. Please try again."
-                    }
-                    showingAccessCodeAlert = true
-                }
-            }
-        }
-    }
-
-    private func isAdminUser() -> Bool {
-        // Check if current user is an admin
-        guard let user = Auth.auth().currentUser,
-            let phoneNumber = user.phoneNumber
-        else {
-            return false
-        }
-
-        // Define admin phone numbers (should match the ones in Firebase Functions)
-        let adminPhoneNumbers = [
-            "+12014914088"  // Only this account has admin access
-        ]
-
-        return adminPhoneNumbers.contains(phoneNumber)
-    }
-}
-
-// MARK: - Admin Code Generator View
-struct AdminCodeGeneratorView: View {
-    @Environment(\.dismiss) private var dismiss
-    @StateObject private var subscriptionManager = SubscriptionManager()
-    @State private var generatedCode: String = ""
-    @State private var duration: Int = 365
-    @State private var description: String = "Premium access code"
-    @State private var isGenerating = false
-    @State private var generationMessage = ""
-    @State private var showingCode = false
-
-    var body: some View {
-        NavigationView {
-            VStack(spacing: 24) {
-                // Header
-                VStack(spacing: 16) {
-                    Image(systemName: "key.fill")
-                        .font(.system(size: 60))
-                        .foregroundColor(.yellow)
-
-                    Text("Generate Premium Access Code")
-                        .font(.title)
-                        .fontWeight(.bold)
-                        .foregroundColor(.white)
-
-                    Text("Create premium access codes for testing or special users")
-                        .font(.subheadline)
-                        .foregroundColor(.white.opacity(0.8))
-                        .multilineTextAlignment(.center)
-                }
-                .padding(.top)
-
-                // Form
-                VStack(spacing: 20) {
-                    // Duration
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Duration (days)")
-                            .font(.headline)
-                            .foregroundColor(.white)
-
-                        HStack {
-                            TextField("365", value: $duration, format: .number)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                                .keyboardType(.numberPad)
-
-                            Text("days")
-                                .foregroundColor(.white)
-                        }
-                    }
-
-                    // Description
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Description")
-                            .font(.headline)
-                            .foregroundColor(.white)
-
-                        TextField("Premium access code", text: $description)
-                            .textFieldStyle(RoundedBorderTextFieldStyle())
-                    }
-
-                    // Generate Button
-                    Button(action: generateAccessCode) {
-                        HStack {
-                            if isGenerating {
-                                ProgressView()
-                                    .progressViewStyle(CircularProgressViewStyle(tint: .black))
-                            } else {
-                                Image(systemName: "key.fill")
-                            }
-
-                            Text(isGenerating ? "Generating..." : "Generate Access Code")
-                                .fontWeight(.semibold)
-                        }
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(
-                            LinearGradient(
-                                colors: [.yellow, .orange],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .cornerRadius(12)
-                    }
-                    .disabled(isGenerating || duration <= 0)
-
-                    // Generated Code Display
-                    if !generatedCode.isEmpty && showingCode {
-                        VStack(spacing: 12) {
-                            Text("Generated Access Code")
-                                .font(.headline)
-                                .foregroundColor(.white)
-
-                            Text(generatedCode)
-                                .font(.title2)
-                                .fontWeight(.bold)
-                                .foregroundColor(.yellow)
-                                .padding()
-                                .background(Color.black.opacity(0.3))
-                                .cornerRadius(8)
-
-                            Button(action: {
-                                UIPasteboard.general.string = generatedCode
-                            }) {
-                                HStack {
-                                    Image(systemName: "doc.on.doc")
-                                    Text("Copy to Clipboard")
-                                }
-                                .foregroundColor(.blue)
-                            }
-                        }
-                        .padding()
-                        .background(Color.gray.opacity(0.2))
-                        .cornerRadius(12)
-                    }
-
-                    // Message
-                    if !generationMessage.isEmpty {
-                        Text(generationMessage)
-                            .foregroundColor(generationMessage.contains("✅") ? .green : .red)
-                            .multilineTextAlignment(.center)
-                            .padding()
-                            .background(Color.black.opacity(0.3))
-                            .cornerRadius(8)
-                    }
-                }
-
-                Spacer()
-            }
-            .padding()
-            .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Admin")
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationBarItems(
-                trailing: Button("Done") {
-                    dismiss()
-                })
-        }
-    }
-
-    private func generateAccessCode() {
-        guard duration > 0 else {
-            generationMessage = "❌ Please enter a valid duration"
-            return
-        }
-
-        isGenerating = true
-        generationMessage = ""
-        generatedCode = ""
-        showingCode = false
-
-        Task {
-            do {
-                let code = try await subscriptionManager.generatePremiumAccessCode(
-                    duration: duration,
-                    description: description
-                )
-
-                await MainActor.run {
-                    generatedCode = code
-                    showingCode = true
-                    isGenerating = false
-                    generationMessage = "✅ Access code generated successfully!"
-                }
-            } catch {
-                await MainActor.run {
-                    isGenerating = false
-                    generationMessage =
-                        "❌ Error generating access code: \(error.localizedDescription)"
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Subscription Settings View
-struct SubscriptionSettingsView: View {
-    @Environment(\.dismiss) private var dismiss
-    @StateObject private var subscriptionManager = SubscriptionManager()
-    @State private var showingCancelConfirmation = false
-    @State private var showingDowngradeConfirmation = false
-    @State private var isProcessing = false
-    @State private var alertMessage = ""
-    @State private var alertTitle = ""
-    @State private var showingAlert = false
-
-    var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(spacing: 24) {
-                    // Header
-                    VStack(spacing: 16) {
-                        Image(systemName: "creditcard.fill")
-                            .font(.system(size: 60))
-                            .foregroundColor(.blue)
-
-                        Text("Subscription Settings")
-                            .font(.title)
-                            .fontWeight(.bold)
-                            .foregroundColor(.white)
-
-                        Text("Manage your subscription and billing")
-                            .font(.subheadline)
-                            .foregroundColor(.white.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.top)
-
-                    // Current Subscription Status
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Current Plan")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .padding(.horizontal)
-
-                        if let subscription = subscriptionManager.currentSubscription {
-                            VStack(spacing: 12) {
-                                HStack {
-                                    Image(
-                                        systemName: subscription.subscriptionType != .free
-                                            ? "crown.fill" : "person.fill"
-                                    )
-                                    .font(.title2)
-                                    .foregroundColor(
-                                        subscription.subscriptionType != .free ? .yellow : .gray)
-
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(
-                                            subscription.subscriptionType != .free
-                                                ? "Premium" : "Free"
-                                        )
-                                        .font(.headline)
-                                        .foregroundColor(.white)
-
-                                        Text(
-                                            subscription.subscriptionType != .free
-                                                ? "Unlimited trips"
-                                                : "1 trip per day, resets at midnight"
-                                        )
-                                        .font(.caption)
-                                        .foregroundColor(.gray)
-                                    }
-
-                                    Spacer()
-
-                                    if subscription.subscriptionType != .free {
-                                        Text("Active")
-                                            .font(.caption)
-                                            .foregroundColor(.green)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 4)
-                                            .background(Color.green.opacity(0.2))
-                                            .cornerRadius(8)
-                                    }
-                                }
-                                .padding()
-                                .background(Color.gray.opacity(0.1))
-                                .cornerRadius(12)
-
-                                // Subscription Details (for premium users)
-                                if subscription.subscriptionType != .free {
-                                    VStack(spacing: 8) {
-                                        HStack {
-                                            Text("Subscription Type:")
-                                                .foregroundColor(.gray)
-                                            Spacer()
-                                            Text(getSubscriptionTypeDisplay(subscription))
-                                                .foregroundColor(.white)
-                                        }
-
-                                        if let expiryDate = subscription.expiryDate {
-                                            HStack {
-                                                Text("Next Billing:")
-                                                    .foregroundColor(.gray)
-                                                Spacer()
-                                                Text(formatDate(expiryDate))
-                                                    .foregroundColor(.white)
-                                            }
-                                        }
-
-                                        HStack {
-                                            Text("Started:")
-                                                .foregroundColor(.gray)
-                                            Spacer()
-                                            Text(formatDate(subscription.startDate))
-                                                .foregroundColor(.white)
-                                        }
-
-                                        HStack {
-                                            Text("Total Trips:")
-                                                .foregroundColor(.gray)
-                                            Spacer()
-                                            Text("\(subscription.totalTripsCompleted)")
-                                                .foregroundColor(.white)
-                                        }
-                                    }
-                                    .padding()
-                                    .background(Color.gray.opacity(0.1))
-                                    .cornerRadius(12)
-                                }
-                            }
-                            .padding(.horizontal)
-                        } else {
-                            Text("Loading subscription details...")
-                                .foregroundColor(.gray)
-                                .padding()
-                        }
-                    }
-
-                    // Management Actions
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Manage Subscription")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .padding(.horizontal)
-
-                        VStack(spacing: 12) {
-                            if let subscription = subscriptionManager.currentSubscription,
-                                subscription.subscriptionType != .free
-                            {
-                                // Cancel Subscription Button
-                                Button(action: {
-                                    showingCancelConfirmation = true
-                                }) {
-                                    HStack {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .font(.title2)
-                                            .foregroundColor(.red)
-                                        Text("Cancel Subscription")
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.red)
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption)
-                                            .foregroundColor(.gray)
-                                    }
-                                }
-                                .buttonStyle(SettingsButtonStyle(isDestructive: true))
-                                .disabled(isProcessing)
-
-                                // Downgrade to Free Button
-                                Button(action: {
-                                    showingDowngradeConfirmation = true
-                                }) {
-                                    HStack {
-                                        Image(systemName: "arrow.down.circle.fill")
-                                            .font(.title2)
-                                            .foregroundColor(.orange)
-                                        Text("Downgrade to Free Plan")
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.orange)
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption)
-                                            .foregroundColor(.gray)
-                                    }
-                                }
-                                .buttonStyle(SettingsButtonStyle())
-                                .disabled(isProcessing)
-                            } else {
-                                // Upgrade Button (for free users)
-                                Button(action: {
-                                    dismiss()
-                                    // This would open the subscription upgrade view
-                                }) {
-                                    HStack {
-                                        Image(systemName: "arrow.up.circle.fill")
-                                            .font(.title2)
-                                            .foregroundColor(.blue)
-                                        Text("Upgrade to Premium")
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.blue)
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption)
-                                            .foregroundColor(.gray)
-                                    }
-                                }
-                                .buttonStyle(SettingsButtonStyle())
-                            }
-                        }
-                        .padding(.horizontal)
-                    }
-
-                    Spacer()
-                }
-                .padding()
-                .background(Color.black.ignoresSafeArea())
-            }
-            .navigationTitle("Subscription")
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationBarItems(
-                trailing: Button("Done") {
-                    dismiss()
-                })
-        }
-        .alert("Cancel Subscription", isPresented: $showingCancelConfirmation) {
-            Button("Cancel", role: .cancel) {}
-            Button("Yes, Cancel", role: .destructive) {
-                cancelSubscription()
-            }
-        } message: {
-            Text(
-                "Are you sure you want to cancel your subscription? You'll lose access to premium features at the end of your current billing period."
-            )
-        }
-        .alert("Downgrade to Free", isPresented: $showingDowngradeConfirmation) {
-            Button("Cancel", role: .cancel) {}
-            Button("Yes, Downgrade", role: .destructive) {
-                downgradeToFree()
-            }
-        } message: {
-            Text(
-                "Are you sure you want to downgrade to the free plan? You'll lose access to premium features immediately."
-            )
-        }
-        .alert(alertTitle, isPresented: $showingAlert) {
-            Button("OK") {}
-        } message: {
-            Text(alertMessage)
-        }
-        .onAppear {
-            subscriptionManager.loadSubscription()
-        }
-    }
-
-    private func getSubscriptionTypeDisplay(_ subscription: Subscription) -> String {
-        switch subscription.subscriptionType {
-        case .commuterMonthly, .commuterAnnual, .workWarriorMonthly, .workWarriorAnnual:
-            // Determine if it's monthly or annual based on expiry date
-            if let expiryDate = subscription.expiryDate {
-                let daysBetween =
-                    Calendar.current.dateComponents(
-                        [.day], from: subscription.startDate, to: expiryDate
-                    ).day ?? 0
-                if daysBetween > 300 {  // More than ~10 months, likely annual
-                    return "Premium Annual ($29.99/year)"
-                } else {
-                    return "Premium Monthly ($3.99/month)"
-                }
-            } else {
-                return "Premium ($3.99/month)"
-            }
-        case .free:
-            return "Free"
-        case .lightPack:
-            return "Light Pack"
-        case .admin:
-            return "Admin"
-        }
-    }
-
-    private func formatDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
-        return formatter.string(from: date)
-    }
-
-    private func cancelSubscription() {
-        isProcessing = true
-
-        Task {
-            do {
-                // This would call a Firebase Function to cancel the Stripe subscription
-                // For now, we'll simulate the cancellation
-                try await Task.sleep(nanoseconds: 2_000_000_000)  // 2 seconds
-
-                await MainActor.run {
-                    isProcessing = false
-                    alertTitle = "Subscription Cancelled"
-                    alertMessage =
-                        "Your subscription has been cancelled. You'll retain premium access until the end of your current billing period."
-                    showingAlert = true
-
-                    // Refresh subscription data
-                    subscriptionManager.loadSubscription()
-                }
-            } catch {
-                await MainActor.run {
-                    isProcessing = false
-                    alertTitle = "Error"
-                    alertMessage = "Failed to cancel subscription. Please try again."
-                    showingAlert = true
-                }
-            }
-        }
-    }
-
-    private func downgradeToFree() {
-        isProcessing = true
-
-        Task {
-            do {
-                // This would call a Firebase Function to immediately downgrade to free
-                // For now, we'll simulate the downgrade
-                try await Task.sleep(nanoseconds: 2_000_000_000)  // 2 seconds
-
-                await MainActor.run {
-                    isProcessing = false
-                    alertTitle = "Downgraded to Free"
-                    alertMessage =
-                        "You've been downgraded to the free plan. You now have 1 free trip per day, resets at midnight."
-                    showingAlert = true
-
-                    // Refresh subscription data
-                    subscriptionManager.loadSubscription()
-                }
-            } catch {
-                await MainActor.run {
-                    isProcessing = false
-                    alertTitle = "Error"
-                    alertMessage = "Failed to downgrade subscription. Please try again."
-                    showingAlert = true
-                }
-            }
-        }
     }
 }
