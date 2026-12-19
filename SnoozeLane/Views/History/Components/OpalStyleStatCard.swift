@@ -58,7 +58,7 @@ struct OpalStyleStatCard: View {
                 
                 // Icon
                 Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                     .foregroundColor(.white)
             }
             .padding(.top, 8)
@@ -70,7 +70,7 @@ struct OpalStyleStatCard: View {
             
             // Title
             Text(title.uppercased())
-                .font(.system(size: 12, weight: .bold))
+                .font(.caption.weight(.bold))
                 .foregroundColor(iconColor)
                 .tracking(1.5)
             
@@ -164,7 +164,7 @@ struct CompactStatCard: View {
                         .frame(width: 28, height: 28)
                     
                     Image(systemName: icon)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundColor(.white)
                 }
                 
@@ -184,10 +184,10 @@ struct CompactStatCard: View {
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Color.white.opacity(0.06))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .stroke(Color.white.opacity(0.08), lineWidth: 1)
                 )
         )
@@ -227,7 +227,7 @@ struct HeroStatCard: View {
                     .shadow(color: gradientColors[0].opacity(0.5), radius: 10)
                 
                 Image(systemName: icon)
-                    .font(.system(size: 28, weight: .bold))
+                    .font(.title.weight(.bold))
                     .foregroundColor(.white)
             }
             
@@ -238,13 +238,13 @@ struct HeroStatCard: View {
             
             // Title with glow effect
             Text(title.uppercased())
-                .font(.system(size: 14, weight: .bold))
+                .font(.subheadline.weight(.bold))
                 .foregroundColor(gradientColors[0])
                 .tracking(2)
             
             // Subtitle
             Text(subtitle)
-                .font(.system(size: 12, weight: .medium))
+                .font(.caption.weight(.medium))
                 .foregroundColor(.white.opacity(0.5))
         }
         .frame(maxWidth: .infinity)

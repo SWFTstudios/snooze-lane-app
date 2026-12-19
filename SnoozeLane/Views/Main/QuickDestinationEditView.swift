@@ -67,7 +67,7 @@ struct QuickDestinationEditView: View {
     }
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 0) {
                 // Search Bar Section
                 VStack(spacing: 16) {
@@ -86,7 +86,7 @@ struct QuickDestinationEditView: View {
                             HStack {
                                 Image(systemName: "info.circle.fill")
                                     .foregroundColor(.blue)
-                                Text("Current Destination:")
+                                Text("Current stop")
                                     .font(.subheadline)
                                     .fontWeight(.medium)
                                     .foregroundColor(.white)
@@ -133,7 +133,7 @@ struct QuickDestinationEditView: View {
                             .foregroundColor(.gray)
 
                         TextField("Search destinations...", text: $searchText)
-                            .font(.system(size: 18, weight: .medium))
+                            .font(.headline.weight(.medium))
                             .textFieldStyle(PlainTextFieldStyle())
                             .onChange(of: searchText) { _, newValue in
                                 searchManager.search(query: newValue)

@@ -21,25 +21,11 @@ struct SubscriptionCheckoutView: View {
     @State private var checkoutErrorMessage: String?
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
                     // Header
-                    VStack(spacing: 16) {
-                        Image(systemName: "crown.fill")
-                            .font(.system(size: 60))
-                            .foregroundColor(.yellow)
-
-                        Text("Choose Your Plan")
-                            .font(.title)
-                            .fontWeight(.bold)
-                            .foregroundColor(.white)
-
-                        Text("Subscribe for $3.99/month or enter a premium access code below")
-                            .font(.subheadline)
-                            .foregroundColor(.white.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                    }
+                    LaneHeader(symbol: "crown.fill", title: "Choose a plan", detail: "Subscribe for $3.99 a month or enter a premium access code.")
                     .padding(.top)
 
                     // Access Code Section (coupon / premium access code)
@@ -61,7 +47,7 @@ struct SubscriptionCheckoutView: View {
                                 .foregroundColor(.gray)
                             }
                             .padding()
-                            .background(Color.white.opacity(0.1))
+                            .background(Color.laneSurface)
                             .cornerRadius(12)
                         }
 

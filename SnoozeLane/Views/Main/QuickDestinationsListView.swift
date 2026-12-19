@@ -17,12 +17,12 @@ struct QuickDestinationsListView: View {
     }
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 0) {
                 // Header
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("Quick Destinations")
+                        Text("Saved stops")
                             .font(.title2)
                             .fontWeight(.bold)
                             .foregroundColor(.white)
@@ -37,7 +37,7 @@ struct QuickDestinationsListView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: "plus.circle.fill")
                                     .foregroundColor(.green)
-                                Text("Add Destination")
+                                Text("Add stop")
                                     .foregroundColor(.green)
                                     .fontWeight(.medium)
                             }
@@ -45,7 +45,7 @@ struct QuickDestinationsListView: View {
                         .buttonStyle(PlainButtonStyle())
                     }
 
-                    Text("Your frequently visited places")
+                    Text("Choose a stop to set an alarm")
                         .font(.subheadline)
                         .foregroundColor(.white.opacity(0.8))
                 }
@@ -87,7 +87,7 @@ struct QuickDestinationsListView: View {
 
                 Spacer()
             }
-            .navigationTitle("Quick Destinations")
+            .navigationTitle("Saved stops")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarItems(
                 leading: Button("Cancel") {
@@ -130,7 +130,7 @@ struct EmptyStateView: View {
                 .font(.system(size: 64))
                 .foregroundColor(.white.opacity(0.6))
 
-            Text("No Quick Destinations")
+            Text("No saved stops yet")
                 .font(.title2)
                 .fontWeight(.semibold)
                 .foregroundColor(.white)

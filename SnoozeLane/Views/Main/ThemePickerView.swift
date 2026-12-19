@@ -5,19 +5,10 @@ struct ThemePickerView: View {
     @Environment(\.dismiss) private var dismiss
     
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 20) {
                 // Header
-                VStack(spacing: 8) {
-                    Text("Map Theme")
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                    
-                    Text("Choose how you want your map to look")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
+                LaneHeader(symbol: "map", title: "Map appearance", detail: "Choose a style for your next trip.")
                 .padding(.top, 20)
                 
                 // Theme Options

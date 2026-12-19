@@ -57,10 +57,10 @@ struct LocationDetailsView: View {
                         selection.openInMaps()
                     }
                 }) {
-                    Text("View In Maps")
+                    Text("Open Maps")
                         .font(.headline)
                         .foregroundColor(.white)
-                        .frame(width: 170, height: 48)
+                        .frame(maxWidth: .infinity, minHeight: 48)
                         .background(Color.green)
                         .cornerRadius(12)
                 }
@@ -72,9 +72,9 @@ struct LocationDetailsView: View {
                     Text("Confirm")
                         .font(.headline)
                         .foregroundColor(.white)
-                        .frame(width: 170, height: 48)
-                        .background(Color.blue)
-                        .cornerRadius(12)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(Color("MainOrange"))
+                        .cornerRadius(16)
                 }
             }
         }

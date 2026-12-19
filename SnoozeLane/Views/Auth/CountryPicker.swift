@@ -86,7 +86,7 @@ struct CountryPicker: View {
     }
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack {
                 // Search bar
                 HStack {
@@ -130,7 +130,7 @@ struct CountryPicker: View {
                     }
                 }
             }
-            .navigationTitle("Select Country")
+            .navigationTitle("Country or region")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif

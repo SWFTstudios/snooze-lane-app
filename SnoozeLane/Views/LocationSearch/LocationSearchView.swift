@@ -30,7 +30,7 @@ struct LocationSearchView: View {
                     }
 
                     TextField(
-                        "Where To?",
+                        "Station, address or place",
                         text: $locationViewModel.queryFragment,
                         onEditingChanged: { editing in
                             withAnimation(.easeInOut(duration: 0.2)) {

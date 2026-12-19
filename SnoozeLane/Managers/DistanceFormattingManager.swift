@@ -121,7 +121,14 @@ class DistanceFormattingManager: ObservableObject {
     
     /// Format distance for alarm radius display
     func formatAlarmRadius(_ radiusInMeters: Double) -> String {
-        return formatDistance(radiusInMeters, includeUnit: true)
+        switch selectedUnit {
+        case .kilometers, .miles:
+            let value = convertDistance(radiusInMeters)
+            if value > 0 && value < 0.01 { return "<0.01 " + selectedUnit.shortName }
+            return String(format: "%.2f %@", value, selectedUnit.shortName)
+        case .feet, .meters:
+            return String(format: "%.0f %@", convertDistance(radiusInMeters), selectedUnit.shortName)
+        }
     }
     
     /// Convert distance from selected unit back to meters (for settings)

@@ -12,6 +12,7 @@
 		1B66522A2BE17F270030B2CF /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6652292BE17F270030B2CF /* Home.swift */; };
 		1B6C8D472BC82705001C3A6B /* FavoriteDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6C8D462BC82705001C3A6B /* FavoriteDestination.swift */; };
 		1B7211532DAD85F400B25635 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 1B7211522DAD85F400B25635 /* GoogleService-Info.plist */; };
+		23E4BCE9067047DFAB090B00 /* Arrival.wav in Resources */ = {isa = PBXBuildFile; fileRef = 23E4BCE9067047DFAB090B01 /* Arrival.wav */; };
 		1B769FB52BE316310034AF83 /* RoundedCorners.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B769FB42BE316310034AF83 /* RoundedCorners.swift */; };
 		1B7AF34F2BB05152006BC27F /* SnoozeLaneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF34E2BB05152006BC27F /* SnoozeLaneApp.swift */; };
 		1B7AF3512BB05152006BC27F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF3502BB05152006BC27F /* ContentView.swift */; };
@@ -28,6 +29,7 @@
 		1B7AF38F2BB0540A006BC27F /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF38E2BB0540A006BC27F /* LocationManager.swift */; };
 		1B7AF3912BB05448006BC27F /* LocationSearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF3902BB05448006BC27F /* LocationSearchViewModel.swift */; };
 		1B7AF3932BB05552006BC27F /* TripProgressViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF3922BB05552006BC27F /* TripProgressViewModel.swift */; };
+		BCF14ECA802B4B319BB281A1 /* ArrivalAlarm.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF14ECA802B4B319BB281A2 /* ArrivalAlarm.swift */; };
 		1B7AF3952BB0572A006BC27F /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF3942BB0572A006BC27F /* MapView.swift */; };
 		1B7AF39B2BB057F9006BC27F /* LocationSearchResultsCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF39A2BB057F9006BC27F /* LocationSearchResultsCell.swift */; };
 		1B7AF39D2BB05820006BC27F /* LocationSearchActivationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7AF39C2BB05820006BC27F /* LocationSearchActivationView.swift */; };
@@ -135,6 +137,7 @@
 		1B6652292BE17F270030B2CF /* Home.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Home.swift; sourceTree = "<group>"; };
 		1B6C8D462BC82705001C3A6B /* FavoriteDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteDestination.swift; sourceTree = "<group>"; };
 		1B7211522DAD85F400B25635 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "SnoozeLane/GoogleService-Info.plist"; sourceTree = "<group>"; };
+		23E4BCE9067047DFAB090B01 /* Arrival.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = "Arrival.wav"; path = "SnoozeLane/Arrival.wav"; sourceTree = "<group>"; };
 		1B769FB42BE316310034AF83 /* RoundedCorners.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoundedCorners.swift; sourceTree = "<group>"; };
 		1B7AF34B2BB05152006BC27F /* SnoozeLane.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SnoozeLane.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1B7AF34E2BB05152006BC27F /* SnoozeLaneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnoozeLaneApp.swift; sourceTree = "<group>"; };
@@ -154,6 +157,7 @@
 		1B7AF38E2BB0540A006BC27F /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 		1B7AF3902BB05448006BC27F /* LocationSearchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationSearchViewModel.swift; sourceTree = "<group>"; };
 		1B7AF3922BB05552006BC27F /* TripProgressViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripProgressViewModel.swift; sourceTree = "<group>"; };
+		BCF14ECA802B4B319BB281A2 /* ArrivalAlarm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrivalAlarm.swift; sourceTree = "<group>"; };
 		1B7AF3942BB0572A006BC27F /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		1B7AF39A2BB057F9006BC27F /* LocationSearchResultsCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationSearchResultsCell.swift; sourceTree = "<group>"; };
 		1B7AF39C2BB05820006BC27F /* LocationSearchActivationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationSearchActivationView.swift; sourceTree = "<group>"; };
@@ -282,6 +286,7 @@
 			isa = PBXGroup;
 			children = (
 				1B7211522DAD85F400B25635 /* GoogleService-Info.plist */,
+				23E4BCE9067047DFAB090B01 /* Arrival.wav */,
 				1B7AF34D2BB05152006BC27F /* SnoozeLane */,
 				1B7AF35E2BB05155006BC27F /* SnoozeLaneTests */,
 				1B7AF3682BB05155006BC27F /* SnoozeLaneUITests */,
@@ -468,6 +473,7 @@
 				1B7AF3A02BB058CE006BC27F /* MapViewRepresentable.swift */,
 				1B7AF3902BB05448006BC27F /* LocationSearchViewModel.swift */,
 				1B7AF3922BB05552006BC27F /* TripProgressViewModel.swift */,
+				BCF14ECA802B4B319BB281A2 /* ArrivalAlarm.swift */,
 				1B7AF3E42BB06BD9006BC27F /* LoginViewModel.swift */,
 				1BA5BB372BD623DD0085764E /* ContactView.swift */,
 			);
@@ -693,6 +699,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1B7211532DAD85F400B25635 /* GoogleService-Info.plist in Resources */,
+				23E4BCE9067047DFAB090B00 /* Arrival.wav in Resources */,
 				1B7AF3562BB05154006BC27F /* Preview Assets.xcassets in Resources */,
 				1B7AF3532BB05154006BC27F /* Assets.xcassets in Resources */,
 			);
@@ -895,6 +902,7 @@
 				1B7AF3952BB0572A006BC27F /* MapView.swift in Sources */,
 				1BFBFA5A2BB7261C00B9B464 /* AlertView.swift in Sources */,
 				1B7AF3932BB05552006BC27F /* TripProgressViewModel.swift in Sources */,
+				BCF14ECA802B4B319BB281A1 /* ArrivalAlarm.swift in Sources */,
 				1B7AF3512BB05152006BC27F /* ContentView.swift in Sources */,
 				1B7AF3882BB05343006BC27F /* SnoozeLaneLocation.swift in Sources */,
 				1B7AF38F2BB0540A006BC27F /* LocationManager.swift in Sources */,

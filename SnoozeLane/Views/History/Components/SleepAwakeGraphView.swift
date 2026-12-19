@@ -55,7 +55,7 @@ struct SleepAwakeGraphView: View {
             // Header
             HStack {
                 Text("Sleep Patterns")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundColor(.white)
                 
                 Spacer()
@@ -360,7 +360,7 @@ struct SleepAreaChartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Weekly Sleep Trend")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundColor(.white)
             
             GeometryReader { geometry in

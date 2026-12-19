@@ -12,33 +12,11 @@ struct AlertView: View {
     @Binding var show: Bool
     var body: some View {
         
-        VStack(alignment: .leading, spacing: 15, content: {
-            Text("Message")
-                .fontWeight(.bold)
-                .foregroundColor(Color("1"))
-            
-            Text(msg)
-                .foregroundColor(Color("1"))
-            
-            Button(action: {
-                // closing popup...
-                show.toggle()
-            }, label: {
-                Text("Close")
-                    .foregroundColor(Color("1"))
-                    .padding(.vertical)
-                    .frame(width: UIScreen.main.bounds.width - 100)
-                    .background(Color("MainOrange"))
-                    .cornerRadius(15)
-            })
-            
-            // centering the button
-            .frame(alignment: .center)
-        })
-        .padding()
-        .background(Color("3"))
-        .cornerRadius(15)
-        .padding(.horizontal,25)
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Sign-in help", systemImage: "info.circle").font(.headline)
+            Text(msg).font(.body)
+            Button("Close") { show = false }.buttonStyle(OpalButtonStyle())
+        }.opalCard().padding(24)
         .zIndex(5)
         // background dim...
         .frame(maxWidth: .infinity, maxHeight: .infinity)

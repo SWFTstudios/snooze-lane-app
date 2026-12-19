@@ -20,52 +20,21 @@ struct LocationSearchResultsCell: View {
     }
 
     var body: some View {
-        HStack {
-
-            ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            gradient: Gradient(colors: [Color("MainOrange"), .orange]),
-                            startPoint: .top,
-                            endPoint: .bottom)
-                    )
-                    .frame(width: 40, height: 40)
-
-                Image(systemName: "mappin")
-                    .resizable()
-                    .foregroundColor(.white)
-                    .frame(width: 8, height: 20)
-                    .shadow(color: Color.black.opacity(0.2), radius: 5, x: 0, y: 2)
-            }
-            .frame(maxWidth: 40, alignment: .leading)
-            .padding(.vertical, 8)
-
+        HStack(spacing: 14) {
+            Image(systemName: "mappin.and.ellipse")
+                .foregroundStyle(Color.laneAccent).frame(width: 44, height: 44)
+                .background(Color.laneAccent.opacity(0.12), in: Circle())
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 20))
-                    .fontWeight(.bold)
-                    .foregroundColor(.white)
-
-                Text(subtitle)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.8))
-                
-                if let coordinate = coordinate {
-                    Text("📍 Lat: \(String(format: "%.6f", coordinate.latitude)), Lon: \(String(format: "%.6f", coordinate.longitude))")
-                        .font(.system(size: 12))
-                        .foregroundColor(.white.opacity(0.7))
-                        .lineLimit(1)
+                Text(title).font(.headline).lineLimit(2)
+                if !subtitle.isEmpty {
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
-
-                Divider()
-                    .background(.white.opacity(0.3))
-                    .padding(.trailing, 8)
             }
-            .padding(.leading, 8)
-            .padding(.vertical, 8)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
         }
-        .padding(.leading)
+        .padding(.horizontal).padding(.vertical, 10)
+        .contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
 }
 

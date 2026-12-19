@@ -339,6 +339,7 @@ extension MapViewRepresentable {
                 print("🗑️ MAP: Cleared existing annotations")
 
                 // Add new destination annotation
+                guard self.parent.mapState != .tripInProgress else { return }
                 self.parent.mapState = .locationSelected
                 print("🔄 MAP: Updated mapState to .locationSelected")
 
@@ -361,6 +362,7 @@ extension MapViewRepresentable {
             // Update map state to locationSelected
             DispatchQueue.main.async {
                 print("🔄 MAP: Updating mapState to .locationSelected")
+                guard self.parent.mapState != .tripInProgress else { return }
                 self.parent.mapState = .locationSelected
                 print("✅ MAP: mapState updated to .locationSelected")
 
@@ -393,6 +395,9 @@ extension MapViewRepresentable {
         func updateOverlays(for coordinate: CLLocationCoordinate2D, radius: Double) {
             print("🗺️ updateOverlays called with coordinate: \(coordinate), radius: \(radius)")
             guard let mapView = mapView else { return }
+            if let circleOverlay, circleOverlay.radius == radius,
+               circleOverlay.coordinate.latitude == coordinate.latitude,
+               circleOverlay.coordinate.longitude == coordinate.longitude { return }
             // Update circle overlay
             if let existingOverlay = circleOverlay {
                 mapView.removeOverlay(existingOverlay)
@@ -485,70 +490,23 @@ extension MapViewRepresentable {
             mapView.addAnnotation(annotation)
 
             // Update state and reverse geocode
+            parent.locationViewModel.selectedSnoozeLaneLocation = SnoozeLaneLocation(
+                title: "Dropped pin", subtitle: nil, coordinate: coordinate,
+                placemark: MKPlacemark(coordinate: coordinate))
             parent.mapState = .locationSelected
             parent.locationViewModel.reverseGeocodeLocation(coordinate) { [weak self] address in
-                guard let self = self else { return }
-                let title = address ?? "Selected Location"
-
-                print("🗺️ LONG PRESS: Reverse geocoded address: \(title)")
-
-                // Set the selected location in the view model (same as search selection)
+                guard let self, let address, self.parent.mapState == .locationSelected,
+                      let pin = self.parent.locationViewModel.selectedSnoozeLaneLocation,
+                      pin.latitude == coordinate.latitude, pin.longitude == coordinate.longitude else { return }
+                annotation.title = address
                 self.parent.locationViewModel.selectedSnoozeLaneLocation = SnoozeLaneLocation(
-                    title: title,
-                    subtitle: nil,
-                    coordinate: coordinate,
-                    placemark: MKPlacemark(coordinate: coordinate)
-                )
-
-                // Post the EXACT SAME notifications as search selection
-                DispatchQueue.main.async {
-                    print("🚀 LONG PRESS: POSTING NOTIFICATIONS TO UPDATE MAP:")
-
-                    // Post notification to add destination annotation to the map
-                    print("   📍 Posting addDestinationAnnotation notification...")
-                    NotificationCenter.default.post(
-                        name: .addDestinationAnnotation,
-                        object: nil,
-                        userInfo: [
-                            "coordinate": coordinate, "title": title, "subtitle": nil,
-                        ]
-                    )
-                    print("   ✅ addDestinationAnnotation notification posted")
-
-                    // Post notification to update overlays (circle and polyline)
-                    print("   📍 Posting updateCircle notification...")
-                    NotificationCenter.default.post(
-                        name: .updateCircle,
-                        object: nil,
-                        userInfo: [
-                            "coordinate": coordinate,
-                            "radius": self.parent.alarmDistance,
-                        ]
-                    )
-                    print("   ✅ updateCircle notification posted")
-
-                    // Post notification to fit map to show both user and destination
-                    print("   📍 Posting fitMapToUserAndDestination notification...")
-                    NotificationCenter.default.post(
-                        name: .fitMapToUserAndDestination,
-                        object: nil
-                    )
-                    print("   ✅ fitMapToUserAndDestination notification posted")
-
-                    // Post notification to update map state to locationSelected
-                    print("   📍 Posting locationSelected notification...")
-                    NotificationCenter.default.post(
-                        name: .locationSelected,
-                        object: nil
-                    )
-                    print("   ✅ locationSelected notification posted")
-
-                    print("🎯 LONG PRESS: ALL NOTIFICATIONS POSTED - MAP SHOULD UPDATE NOW")
-                }
+                    title: address, subtitle: nil, coordinate: coordinate,
+                    placemark: MKPlacemark(coordinate: coordinate))
             }
         }
 
         @objc func handleDoubleTap(gestureRecognizer: UITapGestureRecognizer) {
+            guard parent.mapState != .tripInProgress else { return }
             // Clear all overlays and recenter on user location
             guard let mapView = mapView else { return }
             clearOverlays()

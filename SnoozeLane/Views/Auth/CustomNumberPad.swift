@@ -41,11 +41,13 @@ struct CustomNumberPad: View {
                                 }
                             }
                             .frame(width: getWidth(frame: reader.frame(in: .global)), height: getHeight(frame: reader.frame(in: .global)))
-                            .background(Color("3"))
-                            .cornerRadius(10)
+                            .background(value.isEmpty ? Color.clear : Color.laneSurface,
+                                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                         // disabling button for empty action...
-                        .disabled(value == "" ? true : false)
+                        .disabled(value.isEmpty)
+                        .accessibilityHidden(value.isEmpty)
+                        .accessibilityLabel(value == "delete.left" ? "Delete digit" : value)
                     }
                 }
             }

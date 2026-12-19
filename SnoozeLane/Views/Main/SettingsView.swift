@@ -246,12 +246,12 @@ struct SettingsView: View {
     let twilioPhoneNumber = "8557096502"
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
                     // Contact Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Contact")
+                        Label("Contact", systemImage: "person.crop.circle").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -287,7 +287,7 @@ struct SettingsView: View {
 
                     // Meditation Sounds Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Relaxation")
+                        Label("Relaxation", systemImage: "waveform").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -311,7 +311,7 @@ struct SettingsView: View {
                                             )
                                             .frame(width: 36, height: 36)
                                         Image(systemName: "waveform")
-                                            .font(.system(size: 16, weight: .medium))
+                                            .font(.callout.weight(.medium))
                                             .foregroundColor(Color("GlowOrange"))
                                     }
                                     VStack(alignment: .leading, spacing: 2) {
@@ -335,7 +335,7 @@ struct SettingsView: View {
 
                     // App Preferences Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("App Preferences")
+                        Label("App Preferences", systemImage: "slider.horizontal.3").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -369,7 +369,7 @@ struct SettingsView: View {
 
                     // Map Settings Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Map Settings")
+                        Label("Map Settings", systemImage: "map").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -518,7 +518,7 @@ struct SettingsView: View {
 
                     // Wake-Up Settings Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Wake-Up Settings")
+                        Label("Wake-Up Settings", systemImage: "alarm").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -567,7 +567,7 @@ struct SettingsView: View {
                                             }
                                         }
                                     ),
-                                    in: 100...2000,
+                                    in: 100...5000,
                                     step: 50
                                 )
                                 .accentColor(.orange)
@@ -578,7 +578,7 @@ struct SettingsView: View {
                                         .font(.caption2)
                                         .foregroundColor(.gray)
                                     Spacer()
-                                    Text(formatRangeLabel(2000))
+                                    Text(formatRangeLabel(5000))
                                         .font(.caption2)
                                         .foregroundColor(.gray)
                                 }
@@ -636,7 +636,7 @@ struct SettingsView: View {
 
                     // Support Section
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Support")
+                        Label("Support", systemImage: "questionmark.circle").labelStyle(.titleAndIcon)
                             .font(.headline)
                             .foregroundColor(.white)
                             .padding(.horizontal)
@@ -970,7 +970,7 @@ struct SettingsView: View {
 
     private func formatDisplayValue(_ value: Double) -> String {
         let distanceFormatter = DistanceFormattingManager.shared
-        return distanceFormatter.formatDistance(value, includeUnit: true)
+        return distanceFormatter.formatAlarmRadius(value)
     }
 }
 
@@ -985,7 +985,7 @@ struct StatisticsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Statistics")
+            Label("Statistics", systemImage: "chart.bar").labelStyle(.titleAndIcon)
                 .font(.headline)
                 .foregroundColor(.white)
                 .padding(.horizontal)
@@ -998,7 +998,7 @@ struct StatisticsSection: View {
                         Image(systemName: "clock.arrow.circlepath")
                             .font(.title2)
                             .foregroundColor(.white)
-                        Text("Trip History")
+                        Text("Trip history")
                             .fontWeight(.medium)
                             .foregroundColor(.white)
                         Spacer()
@@ -1323,18 +1323,12 @@ struct SettingsButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(
-                isDestructive ? Color.red.opacity(0.8) : Color.gray.opacity(0.2)
-            )
-            .foregroundColor(.white)
-            .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.gray.opacity(0.3), lineWidth: 1)
-            )
-            .opacity(configuration.isPressed ? 0.7 : 1.0)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .foregroundStyle(isDestructive ? Color.red : Color.white)
+            .background(isDestructive ? Color.red.opacity(0.16) : Color.laneSurface,
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -1342,7 +1336,7 @@ struct InstructionsView: View {
     @Environment(\.dismiss) var dismiss
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     instructionSection(
@@ -1399,7 +1393,7 @@ struct InstructionsView: View {
             HStack {
                 Image(systemName: icon)
                     .font(.title2)
-                    .foregroundColor(Color("MainOrange"))
+                    .foregroundColor(Color.laneAccent)
                 Text(title)
                     .font(.headline)
             }
@@ -1421,7 +1415,7 @@ struct LocationPermissionsView: View {
     @EnvironmentObject var locationManager: LocationManager
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 20) {
                 // Header
                 VStack(spacing: 8) {
@@ -1629,7 +1623,7 @@ struct ReviewPopupView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 24) {
                 // Header
                 VStack(spacing: 16) {
@@ -1734,7 +1728,7 @@ struct AddContactSheet: View {
     @State private var errorMessage = ""
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 24) {
                 // Header
                 VStack(spacing: 16) {
@@ -2117,7 +2111,7 @@ struct AdminSection: View {
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
-                        .background(Color.white.opacity(0.1))
+                        .background(Color.laneSurface)
                         .cornerRadius(12)
                         .overlay(
                             RoundedRectangle(cornerRadius: 12)
@@ -2270,7 +2264,7 @@ struct AdminCodeGeneratorView: View {
     @State private var showingCode = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 24) {
                 // Header
                 VStack(spacing: 16) {
@@ -2446,7 +2440,7 @@ struct SubscriptionSettingsView: View {
     @State private var showingAlert = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
                     // Header

@@ -11,38 +11,19 @@ struct QuickDestinationRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            // Category Icon
-            ZStack {
-                Circle()
-                    .fill(destination.color)
-                    .frame(width: 50, height: 50)
-
-                Image(systemName: destination.icon)
-                    .resizable()
-                    .foregroundColor(.white)
-                    .frame(width: 20, height: 20)
-            }
-
-            // Destination Info
-            VStack(alignment: .leading, spacing: 4) {
-                Text(destination.title)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.white)
-
-                Text(destination.subtitle)
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.8))
-
-                Text(destination.category.displayName)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(destination.color)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(destination.color.opacity(0.2))
-                    .cornerRadius(8)
-            }
-
-            Spacer()
+            Button(action: action) {
+                HStack(spacing: 12) {
+                    Image(systemName: destination.icon)
+                        .font(.title3).foregroundStyle(destination.color)
+                        .frame(width: 44, height: 44)
+                        .background(destination.color.opacity(0.14), in: Circle())
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(destination.title).font(.headline)
+                        Text(destination.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Spacer()
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
 
             // Three-dot Menu Button
             Menu {
@@ -64,27 +45,9 @@ struct QuickDestinationRow: View {
                     .foregroundColor(.white.opacity(0.6))
                     .font(.title2)
             }
-            .onTapGesture {
-                print("👆 QUICK DESTINATION ROW: Three-dot menu tapped")
-                // Prevent the tap from triggering the main action
-            }
-
-            // Navigation Arrow (now a separate button)
-            Button(action: action) {
-                Image(systemName: "arrow.up.right.circle.fill")
-                    .foregroundColor(.white.opacity(0.6))
-                    .font(.title2)
-            }
-            .buttonStyle(PlainButtonStyle())
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 16)
-        .background(Color.white.opacity(0.1))
-        .cornerRadius(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.white.opacity(0.2), lineWidth: 1)
-        )
+            .frame(width: 44, height: 44)
+            .accessibilityLabel("Options for \(destination.title)")
+        }.opalCard(cornerRadius: 18, padding: 12)
     }
 }
 

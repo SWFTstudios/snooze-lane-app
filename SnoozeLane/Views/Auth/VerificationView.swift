@@ -24,7 +24,7 @@ struct Verification: View {
 
                         Spacer()
 
-                        Text("Verify Phone")
+                        Text("Enter your code")
                             .font(.title2)
                             .fontWeight(.bold)
                             .foregroundColor(.white)
@@ -41,7 +41,7 @@ struct Verification: View {
                     Text(
                         "Code sent to +\(loginViewModel.selectedCountryCode.isEmpty ? loginViewModel.getCountryCode() : loginViewModel.selectedCountryCode)\(loginViewModel.phNo)"
                     )
-                    .foregroundColor(Color("2"))
+                    .foregroundColor(Color.laneAccent)
                     .padding(.bottom)
 
                     #if targetEnvironment(simulator)
@@ -64,23 +64,20 @@ struct Verification: View {
 
                     HStack(spacing: 6) {
                         Text("Didn't receive code?")
-                            .foregroundColor(Color("MainOrange"))
+                            .foregroundColor(Color.laneAccent)
 
                         Button(action: loginViewModel.requestCode) {
-                            Text("Request Again")
+                            Text("Resend code")
                                 .fontWeight(.bold)
                                 .foregroundColor(.white)
                         }
                     }
 
                     Button(action: loginViewModel.verifyCode) {
-                        Text("Verify and Create Account")
-                            .foregroundColor(.white)
-                            .padding(.vertical)
-                            .frame(width: UIScreen.main.bounds.width - 30)
-                            .background(Color("3"))
-                            .cornerRadius(15)
+                        Text("Verify and continue")
                     }
+                    .buttonStyle(OpalButtonStyle())
+                    .disabled(loginViewModel.code.count != 6 || loginViewModel.loading)
                     .padding()
                 }
                 .frame(height: UIScreen.main.bounds.height / 1.8)

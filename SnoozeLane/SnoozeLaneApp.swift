@@ -21,20 +21,16 @@ import UserNotifications
 struct SnoozeLaneApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject var windowSharedModel = WindowSharedModel()
-    // Initialize once and share
-    //    let locationManager = LocationManager()
-    //    @EnvironmentObject var locationManager: LocationManager
-    @StateObject var locationManager = LocationManager()
+    @StateObject var locationManager = LocationManager.shared
     @StateObject var loginViewModel = LoginViewModel()
-    @StateObject var locationSearchViewModel = LocationSearchViewModel(
-        locationManager: LocationManager())
-    @StateObject var tripProgressViewModel = TripProgressViewModel(
-        locationViewModel: LocationSearchViewModel(locationManager: LocationManager()))
-    @StateObject var subscriptionManager = SubscriptionManager()
-
-    //    var locationSearchViewModel: LocationSearchViewModel
+    @StateObject var locationSearchViewModel: LocationSearchViewModel
+    @StateObject var tripProgressViewModel: TripProgressViewModel
+    private var subscriptionManager: SubscriptionManager { tripProgressViewModel.subscriptionManager }
 
     init() {
+        let search = LocationSearchViewModel(locationManager: .shared)
+        _locationSearchViewModel = StateObject(wrappedValue: search)
+        _tripProgressViewModel = StateObject(wrappedValue: TripProgressViewModel(locationViewModel: search))
 
         // Initialize Google Mobile Ads
         #if canImport(GoogleMobileAds)
@@ -88,6 +84,13 @@ struct SnoozeLaneApp: App {
 class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate,
     UNUserNotificationCenterDelegate
 {
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .list])
+    }
 
     func application(
         _ application: UIApplication,

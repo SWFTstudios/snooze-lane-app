@@ -18,25 +18,11 @@ struct StoreKitSubscriptionView: View {
     @State private var showingRestoreAlert = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
                     // Header
-                    VStack(spacing: 16) {
-                        Image(systemName: "crown.fill")
-                            .font(.system(size: 60))
-                            .foregroundColor(.yellow)
-
-                        Text("Choose Your Plan")
-                            .font(.title)
-                            .fontWeight(.bold)
-                            .foregroundColor(.white)
-
-                        Text("Unlock unlimited trips and premium features")
-                            .font(.subheadline)
-                            .foregroundColor(.white.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                    }
+                    LaneHeader(symbol: "crown.fill", title: "Choose a plan", detail: "Compare trip allowances and premium features.")
                     .padding(.top)
 
                     // Subscription Plans
@@ -267,7 +253,7 @@ struct TermsOfServiceView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Terms of Service")
@@ -332,7 +318,7 @@ struct PrivacyPolicyView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Privacy Policy")

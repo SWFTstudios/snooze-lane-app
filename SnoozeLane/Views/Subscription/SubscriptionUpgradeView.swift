@@ -14,7 +14,7 @@ struct SubscriptionUpgradeView: View {
     @State private var isUpgrading = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 // Opal dark background
                 OpalBackgroundView(showGlow: true)
@@ -22,36 +22,7 @@ struct SubscriptionUpgradeView: View {
                 ScrollView {
                     VStack(spacing: 24) {
                         // Header
-                        VStack(spacing: 16) {
-                            ZStack {
-                                Circle()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [
-                                                Color("MainOrange").opacity(0.2),
-                                                Color("MainOrange").opacity(0.1),
-                                            ],
-                                            startPoint: .topLeading,
-                                            endPoint: .bottomTrailing
-                                        )
-                                    )
-                                    .frame(width: 100, height: 100)
-
-                                Image(systemName: "crown.fill")
-                                    .font(.system(size: 50))
-                                    .foregroundColor(Color("MainOrange"))
-                            }
-
-                            Text("Upgrade to Premium")
-                                .font(.largeTitle)
-                                .fontWeight(.bold)
-                                .foregroundColor(.white)
-
-                            Text("Unlock unlimited trips and premium features")
-                                .font(.subheadline)
-                                .foregroundColor(.white.opacity(0.8))
-                                .multilineTextAlignment(.center)
-                        }
+                        LaneHeader(symbol: "crown.fill", title: "Snoozelane Premium", detail: "Check your current plan and explore upgrade options.")
                         .padding(.top, 20)
 
                         // Current Status
@@ -67,7 +38,7 @@ struct SubscriptionUpgradeView: View {
                                         systemName: subscriptionManager.currentSubscription?
                                             .subscriptionType != .free ? "crown.fill" : "clock"
                                     )
-                                    .foregroundColor(Color("MainOrange"))
+                                    .foregroundColor(Color.laneAccent)
 
                                     Text(tripInfo.message)
                                         .font(.subheadline)
@@ -226,7 +197,7 @@ struct SubscriptionUpgradeView: View {
                             if subscriptionManager.currentSubscription?.subscriptionType != .free {
                                 Text("You already have Premium access! 🎉")
                                     .font(.caption)
-                                    .foregroundColor(Color("MainOrange"))
+                                    .foregroundColor(Color.laneAccent)
                                     .fontWeight(.medium)
                             }
                         }
@@ -293,7 +264,7 @@ struct BenefitRow: View {
 
                 Image(systemName: icon)
                     .font(.title3)
-                    .foregroundColor(Color("MainOrange"))
+                    .foregroundColor(Color.laneAccent)
             }
 
             VStack(alignment: .leading, spacing: 4) {

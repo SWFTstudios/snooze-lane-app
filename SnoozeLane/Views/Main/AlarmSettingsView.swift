@@ -15,7 +15,7 @@ struct AlarmSettingsView: View {
     var body: some View {
         VStack {
             HStack {
-                Text("Alarm Settings")
+                Text("Wake-up alarm")
                     .font(.largeTitle)
                     .fontWeight(.bold)
                     .foregroundColor(Color("1"))
@@ -32,33 +32,14 @@ struct AlarmSettingsView: View {
 
             Spacer()
 
-            Button(action: {
-                isAlarmConfirmed = true
+            Button("Confirm alarm") {
                 progressViewModel.alarmDistanceThreshold = alarmDistance
-
-                // Notify TripProgressViewModel to update its alarm distance threshold with the exact value from alarm setup
-                NotificationCenter.default.post(
-                    name: .alarmDistanceChanged, object: nil,
-                    userInfo: ["alarmDistance": alarmDistance])
-
-                print(
-                    "🔔 AlarmSettingsView: Confirmed alarm distance \(alarmDistance)m, notified TripProgressViewModel"
-                )
-            }) {
-                Text("Confirm Alarm")
-                    .fontWeight(.bold)
-                    .frame(width: UIScreen.main.bounds.width - 32, height: 50)
-                    .background(
-                        LinearGradient(
-                            gradient: Gradient(colors: [Color("MainOrange"), .orange]),
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .cornerRadius(10)
-                    .foregroundColor(Color(.white))
-            }
-        }
+                NotificationCenter.default.post(name: .alarmDistanceChanged, object: nil,
+                                                userInfo: ["alarmDistance": alarmDistance])
+                isPresented = false
+                onConfirm()
+            }.buttonStyle(OpalButtonStyle()).padding()
+        }.opalBackground()
         .onAppear {
             isAlarmConfirmed = false  // Reset the confirmation state when the view appears
 
